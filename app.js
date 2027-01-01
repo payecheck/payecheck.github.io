@@ -277,7 +277,7 @@ function idleViews(col) {
       last.sortiIdf === true ? el('div', {}, el('span', { class: 'pill2', style: 'color:var(--warnText);background:var(--warnBg)' }, 'Sorti de l\'Île-de-France : repas classique')) : null));
     col.append(hoursCard(last, last.end));
     col.append(last.missionId === SANS_MISSION && typeof sansDayBlock === 'function' ? sansDayBlock(last) : paniersCard(last, false));
-    if (typeof restBannerX === 'function') col.append(el('button', { class: 'btn secondary', onclick: () => push(() => DayDetail(dateOf(last.start))) }, 'Voir / modifier la journée'),
+    if (typeof restBannerX === 'function') col.append(el('button', { class: 'btn secondary', onclick: () => push(() => DayDetail(dateOf(last.start), last.n || 1)) }, 'Voir / modifier la journée'),
       el('button', { class: 'link', style: 'align-self:center', onclick: () => { const x = Store.dayMap()[dayKey(last)]; if (x) { x.end = null; Store.saveDay(x); } render(); } }, 'Reprendre le service (fin appuyée par erreur)'));
     ticker = setInterval(() => { if (now() - from >= HOUR) render(); }, 30000);
   }
@@ -429,7 +429,7 @@ function Reglages() {
   col.append(el('div', { class: 'card' }, ch));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
   if (typeof reglagesAide === 'function') col.append(...reglagesAide());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 11'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 12'));
   return col;
 }
 

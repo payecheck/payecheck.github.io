@@ -45,7 +45,7 @@ function restCardX(col, b, m, last) {
     el('div', { class: 'huge' }, dur(b.waitUntil - t)),
     el('div', { style: 'font-size:13px;color:var(--muted);padding-bottom:6px' }, 'avant de pouvoir reprendre · ' + hm(b.waitUntil) + ' (' + b.why + ')'),
     el('div', { style: 'align-self:stretch' }, m ? startButtonX(m, b) : el('button', { class: 'link', onclick: () => startButtonX(null, b).click() }, 'Pointer sans mission'))));
-  if (last) col.append(el('button', { class: 'link', style: 'align-self:center', onclick: () => push(() => DayDetail(dateOf(last.start))) }, 'Voir / modifier la dernière journée'));
+  if (last) col.append(el('button', { class: 'link', style: 'align-self:center', onclick: () => push(() => DayDetail(dateOf(last.start), last.n || 1)) }, 'Voir / modifier la dernière journée'));
   ticker = setInterval(render, 60000);
 }
 
@@ -102,7 +102,7 @@ function serviceCardX(col, d) {
     showPauses && typeof pausesLigne === 'function' ? pausesLigne(d, t) : null,
     amplitudeLigne(d, t)));
   col.append(paniersCard(d, false));
-  col.append(el('button', { class: 'link', style: 'align-self:center', onclick: () => push(() => DayDetail(dateOf(d.start))) }, 'Voir / corriger la journée'));
+  col.append(el('button', { class: 'link', style: 'align-self:center', onclick: () => push(() => DayDetail(dateOf(d.start), d.n || 1)) }, 'Voir / corriger la journée'));
   col.append(el('button', { class: 'btn primary', onclick: () => endFlow() }, 'Fin de service'));
   ticker = setInterval(render, 30000);
 }

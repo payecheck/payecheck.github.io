@@ -396,11 +396,13 @@ function monthView(col) {
   feries.forEach(f => pills.push(badge(f.date > today ? 'Férié ' + f.date.getDate() + '/' + (f.date.getMonth() + 1) + ' à venir' + (f.paid ? ' · ' + dur(f.minutes * MIN) + ' si chômé' : '') : f.paid ? 'Férié ' + f.date.getDate() + '/' + (f.date.getMonth() + 1) + ' chômé · ' + dur(f.minutes * MIN) + ' payées' : 'Férié ' + f.date.getDate() + '/' + (f.date.getMonth() + 1) + ' chômé · non payé', 'sup')));
   if (pills.length) card.append(el('div', { class: 'col', style: 'gap:6px;align-items:flex-start' }, ...pills));
   col.append(card);
+  if (typeof paniersMoisCard === 'function') { const pc = paniersMoisCard(md, y, mo); if (pc) col.append(pc); } else {
   const pans = md.map(x => Paniers.compute(x.day)).flat().filter(p => p.state === Paniers.OK);
   if (pans.length) col.append(el('div', { class: 'card', style: 'gap:8px' }, el('div', { style: 'font-size:15px;color:var(--muted)' }, 'Paniers du mois'),
     el('div', { class: 'row', style: 'align-items:flex-end' }, el('div', { class: 'grow' }, el('div', { style: 'font-size:36px;font-weight:700' }, String(pans.length)), el('div', { class: 'caption', style: 'color:var(--muted)' }, pans.length > 1 ? 'paniers' : 'panier')),
       el('div', { style: 'text-align:right' }, el('div', { style: 'font-size:22px;font-weight:700' }, Paniers.euros(Paniers.total(pans))), el('div', { class: 'caption', style: 'color:var(--muted)' }, 'montant')))));
-  col.append(headerLink('Par semaine', '? Légende', () => push(Legende)));
+  }
+  col.append(headerLink(typeof paniersMoisCard === 'function' ? 'Détail par semaine' : 'Par semaine', '? Légende', () => push(Legende)));
   const byWeek = {}; md.forEach(x => { const k = iso(monday(x.date)); (byWeek[k] = byWeek[k] || []).push(x); });
   const curMon = iso(monday(today));
   const rows = Object.keys(byWeek).sort().map(k => { const l = byWeek[k], m = parseDate(k), s = f => l.reduce((a, x) => a + x[f], 0);
@@ -408,6 +410,7 @@ function monthView(col) {
   const others = rows.filter(r => !r[0]).map(r => r[1]);
   if (rows.some(r => r[0]) && others.length) col.append(foldButton('▾ Voir tout le mois (' + rows.length + ' semaines)', others));
   rows.forEach(r => col.append(r[1]));
+  if (typeof parAgenceSection === 'function') col.append(...parAgenceSection(md, y, mo));
 }
 function isoWeek(day) { const d = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())); const n = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - n); const y0 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return Math.ceil(((d - y0) / 86400000 + 1) / 7); }
 /** Limite du jour : 10 h si une partie du service tombe entre minuit et 5 h, sinon 12 h */
@@ -425,7 +428,8 @@ function timeInput(ms, onChange) {
 }
 /** « 05:30 » → instant, le jour donné ; si l'heure est avant le début, c'est le lendemain */
 function toMs(day, v, after) { if (!/^\d\d:\d\d$/.test(v)) return null; const [h, m] = v.split(':').map(Number); let t = at(day, h, m); if (after && t < after) t = at(addDays(day, 1), h, m); return t; }
-function DayDetail(date) {
+function DayDetail(date, n) {
+  if (typeof DayDetailX === 'function') return DayDetailX(date, n || 1);
   const col = el('div', { class: 'col' });
   col.append(backHeader(longDate(date)));
   const f = Feries.name(date); if (f) col.append(el('div', { class: 'band turq' }, 'Férié : ' + f));

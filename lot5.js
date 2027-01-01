@@ -185,6 +185,13 @@ const Notes = {
   phones(n) { const seen = new Set(); return [...n.phones, ...(n.text.match(/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g) || [])].map(s => s.trim()).filter(s => { const k = s.replace(/\D/g, ''); if (!s || seen.has(k)) return false; seen.add(k); return true; }); },
   matches(n, q) { const k = normTxt(q.trim()); return !k || normTxt(n.title + ' ' + n.addr + ' ' + n.text + ' ' + n.phones.join(' ')).includes(k); },
 };
+/** Numéro avec espaces : 06 12 34 56 78, +33 6 12 34 56 78 (aussi pendant la frappe) ; le reste est laissé tel quel */
+function fmtTel(s) {
+  const t = (s || '').trim(), d = t.replace(/[\s.\-]/g, '');
+  if (/^0\d{0,9}$/.test(d)) return d.replace(/(\d{2})(?=\d)/g, '$1 ');
+  if (/^\+33\d{0,9}$/.test(d)) return ('+33 ' + (d.slice(3, 4) + ' ' + d.slice(4).replace(/(\d{2})(?=\d)/g, '$1 '))).trim();
+  return t;
+}
 const callNum = num => { location.href = 'tel:' + num.replace(/[^\d+]/g, ''); };
 function navigateTo(addr) {
   const q = encodeURIComponent(addr);
@@ -199,7 +206,7 @@ function NotesScreen() {
   const card = n => { const c = el('div', { class: 'card', style: 'padding:14px;gap:4px;cursor:pointer', 'aria-label': 'Note ' + n.title + ', modifier', onclick: () => { state.nedit = null; push(() => NoteEdit(n.id)); } },
     el('div', { style: 'font-size:15px;font-weight:700' }, (n.pin ? '📌 ' : '') + (n.title || 'Sans titre')));
     if (n.addr) c.append(noteAction('📍 ' + n.addr, 'Naviguer ›', () => navigateTo(n.addr)));
-    Notes.phones(n).forEach(num => c.append(noteAction('📞 ' + num, 'Appeler ›', () => callNum(num))));
+    Notes.phones(n).forEach(num => c.append(noteAction('📞 ' + fmtTel(num), 'Appeler ›', () => callNum(num))));
     if (n.text) c.append(el('div', { class: 'caption', style: 'color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;white-space:pre-line' }, n.text));
     return c; };
   const fill = q => { results.replaceChildren(); const shown = notes.filter(n => Notes.matches(n, q));
@@ -221,15 +228,21 @@ function NoteEdit(id) {
   const withAct = (input, label, go) => el('div', { class: 'row', style: 'gap:8px' }, el('div', { class: 'grow' }, input), el('button', { class: 'link', onclick: go }, label));
   col.append(el('label', { class: 'f' }, 'Titre', inp('title', 'Ex. Rexel Melun')));
   col.append(el('div', { class: 'f' }, 'Adresse (facultatif)', withAct(inp('addr', 'Ex. 12 rue de l\'Industrie 77000 Melun'), 'Naviguer ›', () => { if (n.addr.trim()) navigateTo(n.addr.trim()); })));
-  n.phones.forEach((p, i) => { const pi = el('input', { class: 'in', type: 'tel', value: p, placeholder: '06 12 34 56 78' }); pi.addEventListener('input', () => n.phones[i] = pi.value);
-    col.append(el('div', { class: 'f' }, i === 0 ? 'Téléphone (facultatif)' : 'Téléphone', withAct(pi, 'Appeler ›', () => { if (n.phones[i].trim()) callNum(n.phones[i]); }))); });
+  n.phones.forEach((p, i) => { const pi = el('input', { class: 'in', type: 'tel', value: fmtTel(p), placeholder: '06 12 34 56 78' });
+    // Espaces ajoutés pendant la frappe (seulement quand on écrit à la fin, pour ne pas déplacer le curseur)
+    pi.addEventListener('input', () => { if (pi.selectionStart === pi.value.length) { const f = fmtTel(pi.value); if (f !== pi.value.trim()) pi.value = f; } n.phones[i] = pi.value; });
+    pi.addEventListener('blur', () => { pi.value = fmtTel(pi.value); n.phones[i] = pi.value; });
+    const del = n.phones.length > 1 || p.trim() ? el('button', { class: 'icon-btn', 'aria-label': 'Retirer ce numéro', style: 'color:var(--muted);font-size:18px;width:36px', onclick: () => { if (n.phones.length > 1) n.phones.splice(i, 1); else n.phones[0] = ''; keepDraft(); render(); } }, '✕') : null;
+    col.append(el('div', { class: 'f' }, i === 0 ? 'Téléphone (facultatif)' : 'Téléphone', el('div', { class: 'row', style: 'gap:4px' }, el('div', { class: 'grow' }, pi),
+      el('button', { class: 'link', style: 'padding:0 4px', onclick: () => { if (n.phones[i].trim()) callNum(n.phones[i]); } }, 'Appeler ›'), del))); });
   col.append(el('div', {}, el('button', { class: 'link', onclick: () => { n.phones.push(''); keepDraft(); render(); } }, '+ Ajouter un numéro')));
   const ta = el('textarea', { class: 'in', rows: 6, placeholder: 'Quai, code portail, procédure de déchargement…', style: 'resize:vertical;min-height:140px;font:inherit' }); ta.value = n.text; ta.addEventListener('input', () => n.text = ta.value);
   col.append(el('label', { class: 'f' }, 'Note', ta));
-  const cb = el('input', { type: 'checkbox' }); cb.checked = n.pin; cb.addEventListener('change', () => n.pin = cb.checked);
-  col.append(el('label', { class: 'row', style: 'gap:10px;min-height:48px;font-size:16px;background:var(--card);border-radius:14px;padding:0 16px' }, el('span', { class: 'grow' }, 'Épingler en haut'), cb));
+  // Ui.switchRow, comme Android (interrupteur, plus une case du navigateur)
+  col.append(el('div', { class: 'card', style: 'padding:4px 16px' }, typeof F12 === 'object' ? F12.switchRow('Épingler en haut', '', n.pin, () => { n.pin = !n.pin; keepDraft(); render(); })
+    : (() => { const cb = el('input', { type: 'checkbox' }); cb.checked = n.pin; cb.addEventListener('change', () => n.pin = cb.checked); return el('label', { class: 'row', style: 'gap:10px;min-height:48px;font-size:16px' }, el('span', { class: 'grow' }, 'Épingler en haut'), cb); })()));
   col.append(el('button', { class: 'btn primary', onclick: () => {
-    const nums = n.phones.map(s => s.trim()).filter(Boolean);
+    const nums = n.phones.map(s => fmtTel(s)).filter(Boolean);
     if (n.title.trim() || n.addr.trim() || n.text.trim() || nums.length) Notes.save({ id: old ? old.id : uuid(), title: n.title.trim(), addr: n.addr.trim(), phones: nums, text: n.text.trim(), pin: n.pin, upd: Date.now() });
     state.nedit = null; Store.del('noteDraft'); pop(); } }, 'Enregistrer'));
   if (old) col.append(el('button', { class: 'link danger', style: 'align-self:center;min-height:48px', onclick: () => confirmSheet('Supprimer cette note ?', 'Elle sera effacée de l\'appli.', 'Supprimer', () => { Notes.del(old.id); state.nedit = null; Store.del('noteDraft'); pop(); }) }, 'Supprimer la note'));

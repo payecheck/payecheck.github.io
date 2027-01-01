@@ -178,14 +178,15 @@ function bottomNav() {
 }
 
 function appHeader(bell = false) {
+  // Notes et cloche sur les 4 onglets, toujours à la même place ; chiffre des alertes pas encore vues (rouge si urgent), comme Ui.appHeader
   let b = null;
-  if (bell && typeof alertesList === 'function') {
-    const n = alertesUnseen(alertesList()).length;
-    b = el('button', { class: 'icon-btn', style: 'position:relative', 'aria-label': 'À voir' + (n ? ', ' + n + ' nouvelle' + (n > 1 ? 's' : '') : ''), onclick: () => push(AlertesScreen) }, icon('bell'),
-      n ? el('span', { style: 'position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:5px;background:var(--red);box-shadow:0 0 0 2px var(--bg)' }) : null);
+  if (typeof alertesList === 'function') {
+    const neuves = alertesUnseen(alertesList()), n = neuves.length, urgent = neuves.some(a => a.urgent);
+    b = el('button', { class: 'icon-btn', style: 'position:relative', 'aria-label': n ? n + ' nouvelle' + (n > 1 ? 's' : '') + ' alerte' + (n > 1 ? 's' : '') : 'À voir', onclick: () => push(AlertesScreen) }, icon('bell'),
+      n ? el('span', { 'aria-hidden': 'true', style: 'position:absolute;top:6px;right:4px;min-width:18px;height:18px;box-sizing:border-box;padding:0 4px;border-radius:9px;font-size:11px;font-weight:700;line-height:18px;text-align:center;color:' + (urgent ? '#fff' : '#1A1200') + ';background:var(' + (urgent ? '--red' : '--accent') + ')' }, String(n)) : null);
   }
   return el('div', { class: 'hdr' }, el('div', { class: 'wordmark', html: 'Paye<b>Check</b>' }),
-    el('div', { class: 'row', style: 'gap:0' }, bell && typeof NotesScreen === 'function' ? el('button', { class: 'icon-btn', 'aria-label': 'Mes notes', onclick: () => push(NotesScreen) }, icon('note')) : null, b, el('button', { class: 'icon-btn', 'aria-label': 'Réglages', onclick: () => push(Reglages) }, icon('gear'))));
+    el('div', { class: 'row', style: 'gap:0' }, typeof NotesScreen === 'function' ? el('button', { class: 'icon-btn', 'aria-label': 'Mes notes', onclick: () => push(NotesScreen) }, icon('note')) : null, b, el('button', { class: 'icon-btn', 'aria-label': 'Réglages', onclick: () => push(Reglages) }, icon('gear'))));
 }
 function backHeader(title) {
   return el('div', { class: 'back' }, el('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: pop }, icon('back')), el('h1', {}, title));
@@ -429,7 +430,7 @@ function Reglages() {
   col.append(el('div', { class: 'card', style: 'padding:16px 16px 10px' }, el('div', { style: 'font-size:16px' }, 'Thème'), ch, el('div', { class: 'caption' }, 'Auto : suit le mode sombre ou clair du téléphone')));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
   if (typeof reglagesAide === 'function') col.append(...reglagesAide());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 14'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 15'));
   return col;
 }
 

@@ -359,9 +359,10 @@ function VerifyMonth(y, mo) {
   const ag = ags.includes(state.vag) ? state.vag : ags[0]; state.vag = ag;
   if (ags.length > 1) {
     const days = monthDays(y, mo);
-    col.append(el('div', { class: 'card row', style: 'flex-direction:row;padding:10px 14px;gap:8px;cursor:pointer', onclick: () => sheet('Choisir l\'agence', null, [...ags.map(a => {
+    const pickAg = () => sheet('Choisir l\'agence', null, [...ags.map(a => {
       const ds = days.filter(x => x.agence === a), n = new Set(ds.map(x => iso(x.date))).size, cl = [...new Set(ds.map(x => (Store.mission(x.day.missionId) || {}).societe).filter(Boolean))];
-      return { label: a + ' · ' + (cl.length ? cl.join(', ') + ' · ' : '') + n + (n > 1 ? ' jours' : ' jour'), kind: a === ag ? 'primary' : 'secondary', go: () => { state.vag = a; render(); } }; }), { label: 'Annuler', kind: 'link' }]) },
+      return { label: a + ' · ' + (cl.length ? cl.join(', ') + ' · ' : '') + n + (n > 1 ? ' jours' : ' jour'), kind: a === ag ? 'primary' : 'secondary', go: () => { state.vag = a; render(); } }; }), { label: 'Annuler', kind: 'link' }]);
+    col.append(typeof pickField12 === 'function' ? pickField12('Agence', ag, pickAg) : el('div', { class: 'card row', style: 'flex-direction:row;padding:10px 14px;gap:8px;cursor:pointer', onclick: pickAg },
       el('div', { class: 'grow' }, el('div', { class: 'caption', style: 'color:var(--muted)' }, 'Agence'), el('div', { style: 'font-size:16px;font-weight:700;color:var(--accentText)' }, ag)), el('span', { style: 'color:var(--muted);transform:rotate(90deg);display:inline-flex' }, icon('chevR', 18))),
       el('div', { class: 'caption', style: 'color:var(--muted)' }, ags.length + ' agences ce mois-ci'));
   }

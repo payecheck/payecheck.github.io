@@ -1,4 +1,4 @@
-/* PayeCheck web — lot 13 : « Installer l'appli » (écran + rappel) et rappel de sauvegarde visible dans l'onglet Jour.
+/* PayeCheck web — lot 13 : « Installer l'appli » (écran + rappel dans la cloche).
    Propre à l'iPhone : sur Android l'appli est installée et sauvegardée toute seule. */
 
 ICONS.share = '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/>';
@@ -7,24 +7,14 @@ ICONS.plusbox = '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8
 const Install = {
   standalone: () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches),
   ios: () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
-  // Rappel : seulement sur iPhone, dans Safari (pas encore sur l'écran d'accueil) ; « ✕ » le cache 7 jours
-  showBand() { if (Install.standalone() || !Install.ios()) return false; const l = Store.str('installLater', ''); return !l || Math.round((dateOf(now()) - parseDate(l)) / 864e5) >= 7; }
 };
 
-/** Bandeau orange de l'onglet Jour (même style que « Complète ta mission ») */
-function warnBand12(text, link, go, close) {
-  return el('div', { class: 'row', style: 'gap:6px;background:var(--warnBg2);border-radius:14px;padding:6px 4px 6px 14px;min-height:48px' },
-    el('div', { class: 'grow', style: 'font-size:14px;font-weight:600;color:var(--warn)' }, text),
-    el('button', { class: 'link', style: 'padding:0 8px;white-space:nowrap', onclick: go }, link),
-    close ? el('button', { class: 'icon-btn', 'aria-label': 'Masquer', style: 'color:var(--warn)', onclick: close }, '✕') : null);
-}
-
-const _idleViews12 = idleViews;
-idleViews = function (col) {
-  if (Install.showBand()) col.append(warnBand12('⚠ Installe l\'appli pour ne pas perdre tes données', 'Comment ?', () => push(InstallScreen), () => { Store.set('installLater', iso(new Date()), 's'); render(); }));
-  const n = typeof staleDays === 'function' ? staleDays(now()) : null;
-  if (n) col.append(warnBand12('⚠ Pas de sauvegarde depuis ' + n + ' jours', 'Sauvegarder', saveFile));
-  _idleViews12(col);
+// Rappel d'installation dans la cloche « À voir » (pas de bandeau ailleurs : toutes les alertes sont dans la cloche)
+const _alertesLot12 = alertesList;
+alertesList = function (t = now()) {
+  const out = _alertesLot12(t);
+  if (Install.ios() && !Install.standalone()) out.push({ urgent: false, title: 'Installe l\'appli sur l\'écran d\'accueil', sub: 'Sinon Safari peut effacer tes données', where: 'Comment', go: () => push(InstallScreen) });
+  return out;
 };
 
 /** Réglages › Aide › Installer l'appli : les 4 gestes dans Safari */

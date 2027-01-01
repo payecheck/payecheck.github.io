@@ -470,22 +470,31 @@ function DayDetail(date) {
 
 // ---------- Modifier la mission (ce qui sert aux paniers)
 function MissionEdit(id) {
-  const m0 = Store.mission(id); if (!m0) return el('div', {}, backHeader('Mission'));
-  const m = state.medit && state.medit.id === id ? state.medit : (state.medit = JSON.parse(JSON.stringify(m0)));
+  const isNew = id === 'new';
+  if (isNew && !(state.medit && !Store.mission(state.medit.id))) state.medit = newMission('', '', Store.salarie());
+  const m0 = isNew ? state.medit : Store.mission(id); if (!m0) return el('div', {}, backHeader('Mission'));
+  const m = isNew ? state.medit : state.medit && state.medit.id === id ? state.medit : (state.medit = JSON.parse(JSON.stringify(m0)));
   const sal = !!m.contrat;
   const col = el('div', { class: 'col' });
-  col.append(backHeader(sal ? 'Mon employeur' : 'Ma mission'));
+  col.append(backHeader(isNew ? (sal ? 'Nouvel employeur' : 'Nouvelle mission') : sal ? 'Mon employeur' : 'Ma mission'));
   const inp = (label, k, ph) => { const i = el('input', { class: 'in', value: m[k] || '', placeholder: ph || '' }); i.addEventListener('input', () => m[k] = i.value); return el('label', { class: 'f' }, label, i); };
   const choice = (label, k, opts) => { const c = el('div', { class: 'choice' }); opts.forEach(([v, l]) => c.append(el('button', { class: m[k] === v ? 'on' : '', onclick: () => { m[k] = v; render(); } }, l))); return el('label', { class: 'f' }, label, c); };
   col.append(el('div', { class: 'card' },
     inp(sal ? 'Employeur' : 'Agence', 'agence'), sal ? null : inp('Société', 'societe'),
+    inp(sal ? 'Mail du service paie (facultatif)' : 'Mail de l\'agence (facultatif · réclamations)', 'agenceMail', 'paie@agence.fr'),
     choice('Déplacement', 'type', [['regionale', 'Régionale'], ['nationale', 'Nationale'], ['internationale', 'Internat.']]),
     choice('Repas', 'repas', [['repas', 'Sur la route'], ['unique', 'Repas unique'], ['place', 'Sur place']])));
   const jours = el('div', { class: 'choice', style: 'flex-wrap:wrap' });
   ['L', 'M', 'M', 'J', 'V', 'S', 'D'].forEach((l, i) => jours.append(el('button', { class: ((m.workDays >> i) & 1) ? 'on' : '', style: 'flex:0 0 calc(14.28% - 7px);min-width:0', onclick: () => { m.workDays ^= (1 << i); render(); } }, l)));
   const date = (label, k) => { const i = el('input', { class: 'in', type: 'date', value: m[k] || '' }); i.addEventListener('change', () => m[k] = i.value); return el('label', { class: 'f grow' }, label, i); };
   const pt = el('input', { class: 'in', type: 'time', value: m.startTime || '' }); pt.addEventListener('change', () => m.startTime = pt.value);
-  col.append(el('div', { class: 'card' }, el('label', { class: 'f' }, 'Jours travaillés', jours), el('div', { class: 'tiles' }, date('Début', 'startDate'), date('Fin (facultatif)', 'endDate')), el('label', { class: 'f' }, 'Prise de poste habituelle', pt)));
-  col.append(el('button', { class: 'btn primary', onclick: () => { if (!m.agence.trim()) return toast('Écris l\'agence'); if (sal) m.societe = m.agence; Store.saveMission(m); state.medit = null; pop(); } }, 'Enregistrer'));
+  col.append(el('div', { class: 'card' }, el('label', { class: 'f' }, 'Jours travaillés', jours), el('div', { class: 'tiles' }, date('Début', 'startDate'), date('Fin (facultatif)', 'endDate')), el('label', { class: 'f' }, 'Prise de poste habituelle', pt),
+    el('label', { class: 'row', style: 'gap:10px;min-height:44px;font-size:15px' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = !!m.equipage; c.addEventListener('change', () => m.equipage = c.checked); return c; })(), 'Double équipage')));
+  col.append(el('button', { class: 'btn primary', onclick: () => { if (!m.agence.trim()) return toast('Écris l\'agence'); if (sal) m.societe = m.agence; if (m.endDate && m.startDate && m.endDate < m.startDate) m.endDate = m.startDate;
+    m.agence = m.agence.trim(); m.societe = (m.societe || '').trim(); m.agenceMail = (m.agenceMail || '').trim();
+    Store.saveMission(m); if (isNew) Store.set('currentMission', m.id, 's');
+    if (!sal && m.agence) { let l = []; try { l = JSON.parse(Store.str('agencies', '[]')); } catch (e) {} const o = l.find(a => a.name.toLowerCase() === m.agence.toLowerCase()); l = l.filter(a => a !== o); l.push({ name: m.agence, mail: m.agenceMail || (o ? o.mail : '') }); Store.set('agencies', JSON.stringify(l), 's'); }
+    if (!sal && m.societe) { let l = []; try { l = JSON.parse(Store.str('companies', '[]')); } catch (e) {} l = l.filter(c => c.name.toLowerCase() !== m.societe.toLowerCase()); l.push({ name: m.societe, type: m.type, repas: m.repas }); Store.set('companies', JSON.stringify(l), 's'); }
+    state.medit = null; pop(); } }, 'Enregistrer'));
   return col;
 }

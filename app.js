@@ -165,7 +165,7 @@ function render() {
   if (!Store.bool('onboarded')) { app.append(Onboarding()); return; }
   const top = state.stack[state.stack.length - 1];
   if (top) { app.append(top()); return; }
-  const tabs = [Pointage, () => Soon('Missions'), () => Soon('Vérifier'), () => Soon('Mon dossier')];
+  const tabs = [Pointage, typeof MissionsTab === 'function' ? MissionsTab : () => Soon('Missions'), typeof VerifyHome === 'function' ? VerifyHome : () => Soon('Vérifier'), () => Soon('Mon dossier')];
   app.append(tabs[state.tab]());
   document.body.append(bottomNav());
 }
@@ -407,12 +407,13 @@ function Reglages() {
     el('button', { class: 'btn primary', onclick: saveFile }, 'Sauvegarder'),
     el('div', { class: 'caption' }, 'Choisis « Enregistrer dans Fichiers », puis un dossier (par ex. iCloud Drive › PayeCheck). Le fichier marche aussi sur l\'appli Android.'),
     el('button', { class: 'btn secondary', onclick: restoreFile }, 'Restaurer une sauvegarde')));
+  if (typeof Agencies === 'function') col.append(el('div', { class: 'section' }, 'Missions'), el('div', { class: 'rows' }, el('div', { class: 'rowi click', onclick: () => push(Agencies) }, el('div', { class: 'grow', style: 'font-size:16px' }, 'Agences et sociétés'), el('span', { style: 'color:var(--faint);display:inline-flex' }, icon('chevR', 18)))));
   col.append(el('div', { class: 'section' }, 'Apparence'));
   const ch = el('div', { class: 'choice' });
   [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].forEach(([v, l]) =>
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
   col.append(el('div', { class: 'card' }, ch));
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 3'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 4'));
   return col;
 }
 

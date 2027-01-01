@@ -273,9 +273,11 @@ function idleViews(col) {
       el('div', { class: 'muted small' }, hm(last.start) + ' → ' + hm(last.end)),
       atPause ? el('div', { class: 'caption' }, 'Fin mise au début de ta coupure') : null));
     col.append(hoursCard(last, last.end));
-    col.append(paniersCard(last, false));
+    col.append(last.missionId === SANS_MISSION && typeof sansDayBlock === 'function' ? sansDayBlock(last) : paniersCard(last, false));
     ticker = setInterval(() => { if (now() - from >= HOUR) render(); }, 30000);
   }
+  const sw = typeof sansWarnLine === 'function' ? sansWarnLine() : null; if (sw) col.append(sw);
+  if (!m && typeof noMissionCard === 'function') return noMissionCard(col);
   // Bonjour + mission (recopié de Pointage.greeting)
   const today = dateOf(t), tomorrow = addDays(today, 1);
   const hello = (new Date().getHours() >= 5 && new Date().getHours() <= 17 ? 'Bonjour' : 'Bonsoir') + (Store.str('prenom') ? ' ' + Store.str('prenom') : '');
@@ -414,18 +416,18 @@ function Reglages() {
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
   col.append(el('div', { class: 'card' }, ch));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 7'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 8'));
   return col;
 }
 
-function backupJson() {
+function backupJson(photos = {}) {
   const t = new Date();
   Store.set('lastExport', iso(t), 's');
-  return JSON.stringify({ app: 'PayeCheck', format: 2, date: iso(t), time: hm(t.getTime()), data: Store.all(), photos: {} }, null, 1);
+  return JSON.stringify({ app: 'PayeCheck', format: 2, date: iso(t), time: hm(t.getTime()), data: Store.all(), photos }, null, 1);
 }
 async function saveFile() {
   const name = 'PayeCheck-' + iso(new Date()) + '.json';
-  const blob = new Blob([backupJson()], { type: 'application/json' });
+  const blob = new Blob([backupJson(typeof Photos === 'object' && Photos.exportAll ? await Photos.exportAll() : {})], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); render(); return; }
@@ -441,7 +443,7 @@ function restoreFile() {
       const o = JSON.parse(await f.text());
       if (o.app !== 'PayeCheck' || !o.data || typeof o.data !== 'object') throw new Error('x');
       sheet('Restaurer cette sauvegarde ?', 'Sauvegarde du ' + (o.date || '?') + '. Elle remplace tout ce qui est dans l\'appli.', [
-        { label: 'Restaurer', kind: 'primary', go: () => { Store.write(o.data); state.stack = []; state.ob = null; toast('Sauvegarde restaurée'); render(); } },
+        { label: 'Restaurer', kind: 'primary', go: async () => { Store.write(o.data); if (o.photos && typeof o.photos === 'object' && Object.keys(o.photos).length && typeof Photos === 'object' && Photos.importAll) await Photos.importAll(o.photos); state.stack = []; state.ob = null; toast('Sauvegarde restaurée'); render(); } },
         { label: 'Annuler', kind: 'link' },
       ]);
     } catch (e) { toast('Ce fichier n\'est pas une sauvegarde PayeCheck'); }

@@ -341,7 +341,7 @@ function alertesList(t = now()) {
   if (act && act.start > 0 && t - act.start >= 14 * HOUR) out.push({ urgent: true, title: 'Service pas terminé', sub: 'En cours depuis ' + dur(t - act.start) + ' · fin oubliée ?', where: 'Jour', go: toJour });
   const ids = new Set(Store.missions().map(m => m.id));
   const sans = Store.days().filter(d => d.start > 0 && d.end != null && (!d.missionId || !ids.has(d.missionId)));
-  if (sans.length) out.push({ urgent: false, title: sans.length === 1 ? 'Journée sans mission' : sans.length + ' journées sans mission', sub: 'À compléter pour calculer tes paniers', where: 'Compléter', go: () => push(() => DayDetail(parseDate(sans[0].date))) });
+  if (sans.length) out.push({ urgent: false, title: sans.length === 1 ? 'Journée sans mission' : sans.length + ' journées sans mission', sub: 'À compléter pour calculer tes paniers', where: 'Compléter', go: () => typeof openSansMission === 'function' ? openSansMission() : push(() => DayDetail(parseDate(sans[0].date))) });
   const st = staleDays(t);
   if (st != null) out.push({ urgent: false, title: 'Pas de sauvegarde depuis ' + st + ' jours', sub: 'Pour ne rien perdre si tu changes de téléphone', where: 'Sauvegarder', go: saveFile });
   return out.sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));

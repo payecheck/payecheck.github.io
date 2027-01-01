@@ -57,7 +57,8 @@ function MissionsTab() {
   const all = Store.missions().filter(m => !m.temp);
   const ids = new Set(all.map(m => m.id));
   const sans = Store.days().filter(d => d.start > 0 && d.end != null && (!d.missionId || !ids.has(d.missionId)));
-  if (sans.length) col.append(el('div', { class: 'row', style: 'gap:8px;background:var(--warnBg2);border-radius:14px;padding:10px 14px;cursor:pointer', onclick: () => push(() => DayDetail(parseDate(sans[0].date))) },
+  if (typeof sansWarnLine === 'function') { const w = sansWarnLine(); if (w) col.append(w); }
+  else if (sans.length) col.append(el('div', { class: 'row', style: 'gap:8px;background:var(--warnBg2);border-radius:14px;padding:10px 14px;cursor:pointer', onclick: () => push(() => DayDetail(parseDate(sans[0].date))) },
     el('div', { class: 'grow', style: 'font-size:14px;font-weight:600;color:var(--warn)' }, '⚠ ' + (sans.length === 1 ? 'Journée sans mission' : sans.length + ' journées sans mission') + ' · à compléter'), chev()));
   const ended = all.filter(m => mEnded(m)).sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''));
   const notEnded = all.filter(m => !mEnded(m)).reverse();

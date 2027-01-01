@@ -449,6 +449,7 @@ function DayDetail(date) {
     col.append(card);
     if (d.end != null) col.append(paniersCard(d));
   });
+  if (list.length && typeof photosSection === 'function') col.append(...photosSection(date));
   if (!list.length) {
     const rec = Store.daysOn(iso(date))[0];
     if (rec && rec.repos) col.append(el('div', { class: 'card' }, el('div', { class: 'bold' }, 'Repos ✓'), el('button', { class: 'link', onclick: () => { const mm = Store.dayMap(); delete mm[dayKey(rec)]; Store.set('days', JSON.stringify(mm), 's'); render(); } }, 'Ce n\'était pas un repos')));
@@ -497,6 +498,6 @@ function MissionEdit(id) {
     Store.saveMission(m); if (isNew) Store.set('currentMission', m.id, 's');
     if (!sal && m.agence) { let l = []; try { l = JSON.parse(Store.str('agencies', '[]')); } catch (e) {} const o = l.find(a => a.name.toLowerCase() === m.agence.toLowerCase()); l = l.filter(a => a !== o); l.push({ name: m.agence, mail: m.agenceMail || (o ? o.mail : '') }); Store.set('agencies', JSON.stringify(l), 's'); }
     if (!sal && m.societe) { let l = []; try { l = JSON.parse(Store.str('companies', '[]')); } catch (e) {} l = l.filter(c => c.name.toLowerCase() !== m.societe.toLowerCase()); l.push({ name: m.societe, type: m.type, repas: m.repas }); Store.set('companies', JSON.stringify(l), 's'); }
-    state.medit = null; pop(); } }, 'Enregistrer'));
+    state.medit = null; if (typeof sansAfterSave === 'function' && sansAfterSave(m.id)) { state.stack.splice(-3, 3); render(); } else pop(); } }, 'Enregistrer'));
   return col;
 }

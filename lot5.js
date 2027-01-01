@@ -293,20 +293,24 @@ function ReclamationScreen(y, mo, ag) {
   form.append(el('label', { class: 'f' }, 'À', to), el('label', { class: 'f' }, 'Objet', sub), el('label', { class: 'f' }, 'Message', body));
   const cb = el('input', { type: 'checkbox' }); cb.checked = st.attach; cb.addEventListener('change', () => st.attach = cb.checked);
   form.append(el('label', { class: 'row', style: 'gap:10px;min-height:44px;font-size:15px' }, cb, 'Joindre le relevé PDF'));
+  const phKeys = typeof Photos === 'object' && Photos.ofMonth ? Photos.ofMonth(y, mo, ag) : [];
+  if (phKeys.length) { if (st.photos == null) st.photos = true; const cp = el('input', { type: 'checkbox' }); cp.checked = st.photos; cp.addEventListener('change', () => { st.photos = cp.checked; render(); });
+    form.append(el('label', { class: 'row', style: 'gap:10px;min-height:44px;font-size:15px' }, cp, 'Joindre les photos des journées (' + phKeys.length + ')')); }
   if (!st.to.trim()) form.append(el('div', { class: 'caption', style: 'color:var(--accentText)' }, Store.salarie() ? 'Pas d\'adresse du service paie : ajoute-la dans Emploi ou écris-la ici.' : 'Pas d\'adresse : ajoute-la dans la mission ou écris-la ici.'));
   const signName = () => { const n = fullName(); if (n) { const sg = typeof signature === 'function' ? signature() : n; if (!st.body.includes(n)) st.body = st.body.trimEnd() + '\n' + sg; if (!st.subject.includes(n)) st.subject = st.subject.trimEnd() + ' – ' + n; } render(); };
   if (!fullName()) form.append(el('div', {}, el('button', { class: 'link', onclick: () => askName(signName) }, 'Ajoute ton nom pour signer')));
   const send = async () => {
     if (!fullName()) return askName(signName);
-    if (st.attach) {
-      const file = new File([releveBytes(y, mo, ag)], releveName(y, mo, ag), { type: 'application/pdf' });
-      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: st.subject, text: 'À : ' + st.to + '\nObjet : ' + st.subject + '\n\n' + st.body }); askSent(y, mo, ag, base.summary); return; } }
+    const withPh = phKeys.length && st.photos;
+    if (st.attach || withPh) {
+      const files = (st.attach ? [new File([releveBytes(y, mo, ag)], releveName(y, mo, ag), { type: 'application/pdf' })] : []).concat(withPh ? await Photos.files(phKeys) : []);
+      try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: st.subject, text: 'À : ' + st.to + '\nObjet : ' + st.subject + '\n\n' + st.body }); askSent(y, mo, ag, base.summary); return; } }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
     location.href = 'mailto:' + encodeURIComponent(st.to.trim()) + '?subject=' + encodeURIComponent(st.subject) + '&body=' + encodeURIComponent(st.body);
     askSent(y, mo, ag, base.summary);
   };
-  form.append(el('button', { class: 'btn primary', onclick: send }, st.attach ? 'Envoyer avec le PDF…' : 'Envoyer par mail'));
+  form.append(el('button', { class: 'btn primary', onclick: send }, st.attach && phKeys.length && st.photos ? 'Envoyer avec le PDF et les photos…' : st.attach ? 'Envoyer avec le PDF…' : phKeys.length && st.photos ? 'Envoyer avec les photos…' : 'Envoyer par mail'));
   form.append(el('div', { class: 'caption' }, st.attach ? 'Avec le PDF : choisis Mail dans la liste, puis colle l\'adresse si elle n\'y est pas (elle est copiée en haut du message).' : 'S\'ouvre dans ton appli Mail, avec l\'adresse, l\'objet et le message.'));
   form.append(el('div', { class: 'row', style: 'gap:10px' },
     el('button', { class: 'btn secondary', style: 'flex:1', onclick: async () => { try { await navigator.clipboard.writeText(st.subject + '\n\n' + st.body); toast('Texte copié'); } catch (e) { toast('Copie impossible'); } } }, 'Copier'),

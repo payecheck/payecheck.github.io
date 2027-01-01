@@ -22,6 +22,7 @@ const Store = {
   dayMap() { try { return JSON.parse(this.str('days', '{}')); } catch (e) { return {}; } },
   saveDay(d) { const m = this.dayMap(); m[dayKey(d)] = d; this.set('days', JSON.stringify(m), 's'); },
   days() { return Object.values(this.dayMap()).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.n || 1) - (b.n || 1)); },
+  daysOn(date) { return this.days().filter(d => d.date === date); },
   activeDay() { const l = this.days().filter(d => d.start > 0 && d.end == null); return l[l.length - 1] || null; },
   lastFinished() { let best = null; for (const d of this.days()) if (d.start > 0 && d.end != null && (!best || d.end > best.end)) best = d; return best; },
   salarie() { return this.str('profil') === 'salarie'; },
@@ -82,20 +83,29 @@ const Service = {
     const n = Math.max(0, ...Store.days().filter(d => d.date === date && d.start > 0).map(d => d.n || 1)) + 1;
     Store.saveDay({ date, missionId: m.id, start: t, end: null, pauses: [], sortiIdf: null, repos: false, repasMode: null, decouche: null, removed: [], added: [], n, carte: 0 });
   },
-  startPause(min) {
+  startPause(min, formula) {
     const d = Store.activeDay(); if (!d || runningPause(d)) return;
     d.pauses.push({ start: now(), end: null, planned: min }); Store.saveDay(d);
+    if (formula != null) { Store.set('formula', formula, 'i'); Store.set('formulaStep', 0, 'i'); }
   },
   endPause() {
     const d = Store.activeDay(); if (!d) return; const p = runningPause(d); if (!p) return;
     const t = now();
-    if (t - p.start < MIN) { d.pauses = d.pauses.filter(x => x !== p); toast('Pause annulée (moins d\'une minute)'); }
-    else p.end = t;
-    Store.saveDay(d);
+    if (t - p.start < MIN) {
+      d.pauses = d.pauses.filter(x => x !== p); Store.saveDay(d); toast('Pause annulée (moins d\'une minute)');
+      if (Store.get('formulaStep', 0) === 0) { Store.set('formula', 0, 'i'); }
+      return;
+    }
+    p.end = t; Store.saveDay(d);
+    // Formule 15+30 ou 30+30 : après une 1re partie valable (15 min ou plus), la 2e reste à faire
+    const f = Store.get('formula', 0), step = Store.get('formulaStep', 0);
+    if ((f === 2 || f === 3) && step === 0 && t - p.start >= 15 * MIN) Store.set('formulaStep', 1, 'i');
+    else { Store.set('formula', 0, 'i'); Store.set('formulaStep', 0, 'i'); }
   },
   /** Fin de service ; pendant une coupure, la journée finit au début de la coupure (lot 46) */
-  end() {
+  end(idf = null, dec = null) {
     const d = Store.activeDay(); if (!d) return; const p = runningPause(d);
+    d.sortiIdf = idf; d.decouche = dec; Store.set('formula', 0, 'i'); Store.set('formulaStep', 0, 'i');
     if (p) { d.pauses = d.pauses.filter(x => x !== p); d.end = p.start; Store.set('endAtPause', p.start, 'l'); Store.set('endAtPauseAt', now(), 'l'); }
     else d.end = now();
     Store.saveDay(d);
@@ -231,6 +241,7 @@ function Pointage() {
   const seg = el('div', { class: 'seg' });
   ['Jour', 'Heures', 'Repos'].forEach((l, i) => seg.append(el('button', { class: state.sub === i ? 'on' : '', onclick: () => { state.sub = i; render(); } }, l)));
   col.append(seg);
+  if (state.sub === 1) { HeuresView(col); return col; }
   if (state.sub !== 0) { col.append(el('div', { class: 'card soon' }, 'Bientôt dans la version iPhone.')); return col; }
 
   const d = Store.activeDay();
@@ -256,6 +267,7 @@ function idleViews(col) {
       el('div', { class: 'muted small' }, hm(last.start) + ' → ' + hm(last.end)),
       atPause ? el('div', { class: 'caption' }, 'Fin mise au début de ta coupure') : null));
     col.append(hoursCard(last, last.end));
+    col.append(paniersCard(last));
     ticker = setInterval(() => { if (now() - from >= HOUR) render(); }, 30000);
   }
   // Bonjour + mission
@@ -280,19 +292,10 @@ function serviceCard(col, d) {
     el('div', { class: 'huge' }, dur(workedMs(d, t))),
     el('div', { class: 'tiles' },
       tile('Amplitude', dur(t - d.start)), tile('Pauses', dur(pausesMs(d, t))), tile('Nuit 21h–6h', dur(nightMs(d, t)))),
-    el('button', { class: 'btn secondary', onclick: () => pauseChoice() }, 'Pause'),
+    el('button', { class: 'btn secondary', onclick: () => push(PauseScreen) }, nextPauseMinutes() ? 'Pause 2 sur 2 · ' + nextPauseMinutes() + ' min' : 'Pause'),
     el('button', { class: 'btn primary', onclick: () => endFlow() }, 'Fin de service')));
+  col.append(paniersCard(d));
   ticker = setInterval(render, 30000);
-}
-
-function pauseChoice() {
-  sheet('Pause', 'Durée prévue (tu peux reprendre avant).', [
-    { label: '15 min', go: () => { Service.startPause(15); render(); } },
-    { label: '30 min', go: () => { Service.startPause(30); render(); } },
-    { label: '45 min', go: () => { Service.startPause(45); render(); } },
-    { label: '1 h', go: () => { Service.startPause(60); render(); } },
-    { label: 'Annuler', kind: 'link' },
-  ]);
 }
 
 function pauseCard(col, d) {
@@ -307,21 +310,13 @@ function pauseCard(col, d) {
   ticker = setInterval(render, 1000);
 }
 
-function endFlow() {
-  const d = Store.activeDay(); if (!d) return; const p = runningPause(d);
-  const msg = p ? 'Fin de service à ' + hm(p.start) + ' (début de ta coupure).' : 'Fin de service à ' + hm(now()) + '.';
-  sheet('Terminer ta journée ?', msg, [
-    { label: 'Terminer', kind: 'primary', go: () => { Service.end(); render(); window.scrollTo(0, 0); } },
-    { label: 'Annuler', kind: 'link' },
-  ]);
-}
-
 function tile(l, v) { return el('div', { class: 'tile' }, el('div', { class: 'l' }, l), el('div', { class: 'v' }, v)); }
 
 function hoursCard(d, end) {
   const w = weekAgence(d);
   return el('div', { class: 'card' },
-    el('div', { class: 'muted small' }, 'Heures du jour'),
+    el('div', { class: 'row' }, el('div', { class: 'grow muted small' }, 'Heures du jour'),
+      el('button', { class: 'link', style: 'padding:0;min-height:0', onclick: () => { state.sub = 1; HV.month = false; HV.woff = 0; render(); window.scrollTo(0, 0); } }, 'Voir la semaine ›')),
     el('div', { class: 'big' }, dur(workedMs(d, end))),
     el('div', { class: 'tiles' }, tile('Amplitude', dur(end - d.start)), tile('Pauses', dur(pausesMs(d, end))), tile('Nuit 21h–6h', dur(nightMs(d, end)))),
     el('div', { class: 'row', style: 'background:var(--card2);border-radius:12px;padding:8px 12px' },
@@ -337,6 +332,7 @@ function MissionPicker() {
   if (list.length) col.append(el('div', { class: 'rows' }, ...list.map(m =>
     el('div', { class: 'rowi click', onclick: () => { Store.set('currentMission', m.id, 's'); pop(); } },
       el('div', { class: 'grow' }, el('div', { class: 'bold' }, missionName(m)), el('div', { class: 'sub' }, m.contrat ? m.agence : 'via ' + m.agence)),
+      el('button', { class: 'link', style: 'padding:0 6px', onclick: e => { e.stopPropagation(); state.medit = null; push(() => MissionEdit(m.id)); } }, 'Modifier'),
       cur && cur.id === m.id ? el('span', { class: 'bold', style: 'color:var(--accentText)' }, '✓') : null))));
   const sal = Store.salarie();
   const a = el('input', { class: 'in', placeholder: sal ? 'Employeur' : 'Agence' });
@@ -367,7 +363,7 @@ function Reglages() {
   [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].forEach(([v, l]) =>
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
   col.append(el('div', { class: 'card' }, ch));
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 1'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 2'));
   return col;
 }
 
@@ -407,4 +403,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rend
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-render();
+document.addEventListener('DOMContentLoaded', render);

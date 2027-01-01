@@ -429,7 +429,7 @@ function Reglages() {
   col.append(el('div', { class: 'card', style: 'padding:16px 16px 10px' }, el('div', { style: 'font-size:16px' }, 'Thème'), ch, el('div', { class: 'caption' }, 'Auto : suit le mode sombre ou clair du téléphone')));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
   if (typeof reglagesAide === 'function') col.append(...reglagesAide());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 13'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 14'));
   return col;
 }
 

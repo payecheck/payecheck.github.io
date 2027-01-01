@@ -338,7 +338,7 @@ function weekView(col) {
   const as = agenceSplit(ws.flatMap(w => w.days)); if (as) card.append(as);
   const wf = services.filter(d => Feries.name(parseDate(d.date)));
   const ft = ferieTotal(days.filter(d => d <= today).map(ferieChome).filter(Boolean), wf.reduce((s, d) => s + workedMs(d), 0), new Set(wf.map(d => d.date)).size); if (ft) card.append(ft);
-  col.append(card, headerLink('Détail par jour', '? Légende', () => push(Legende)));
+  col.append(card, headerLink('Détail par jour', '? Légende', () => push(typeof LegendeFiche === 'function' ? () => LegendeFiche('heures') : Legende)));
 
   const missions = Store.missions(); const rows = [];
   days.forEach((date, i) => {
@@ -402,7 +402,7 @@ function monthView(col) {
     el('div', { class: 'row', style: 'align-items:flex-end' }, el('div', { class: 'grow' }, el('div', { style: 'font-size:36px;font-weight:700' }, String(pans.length)), el('div', { class: 'caption', style: 'color:var(--muted)' }, pans.length > 1 ? 'paniers' : 'panier')),
       el('div', { style: 'text-align:right' }, el('div', { style: 'font-size:22px;font-weight:700' }, Paniers.euros(Paniers.total(pans))), el('div', { class: 'caption', style: 'color:var(--muted)' }, 'montant')))));
   }
-  col.append(headerLink(typeof paniersMoisCard === 'function' ? 'Détail par semaine' : 'Par semaine', '? Légende', () => push(Legende)));
+  col.append(headerLink(typeof paniersMoisCard === 'function' ? 'Détail par semaine' : 'Par semaine', '? Légende', () => push(typeof LegendeFiche === 'function' ? () => LegendeFiche('heures') : Legende)));
   const byWeek = {}; md.forEach(x => { const k = iso(monday(x.date)); (byWeek[k] = byWeek[k] || []).push(x); });
   const curMon = iso(monday(today));
   const rows = Object.keys(byWeek).sort().map(k => { const l = byWeek[k], m = parseDate(k), s = f => l.reduce((a, x) => a + x[f], 0);

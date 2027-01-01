@@ -342,7 +342,7 @@ function endBanner(m, today) {
   return el('div', { style: 'background:var(--card2);border-radius:12px;padding:9px 12px 4px' },
     el('div', { style: 'font-size:14px;font-weight:600' }, 'Dernier jour de ta mission'),
     el('div', { style: 'font-size:13px;color:var(--muted)' }, [m.societe, 'fin du contrat aujourd\'hui'].filter(Boolean).join(' · ')),
-    el('div', { style: 'text-align:right' }, el('button', { class: 'link', onclick: () => push(() => MissionEdit(m.id)) }, 'Prolonger')));
+    el('div', { style: 'text-align:right' }, el('button', { class: 'link', onclick: () => push(() => typeof Prolonger === 'function' ? Prolonger(m.id) : MissionEdit(m.id)) }, 'Prolonger')));
 }
 
 function serviceCard(col, d) {
@@ -423,13 +423,13 @@ function Reglages() {
     el('button', { class: 'btn secondary', onclick: restoreFile }, 'Restaurer une sauvegarde')));
   if (typeof Agencies === 'function') col.append(el('div', { class: 'section' }, 'Missions'), el('div', { class: 'rows' }, el('div', { class: 'rowi click', onclick: () => push(Agencies) }, el('div', { class: 'grow', style: 'font-size:16px' }, 'Agences et sociétés'), el('span', { style: 'color:var(--faint);display:inline-flex' }, icon('chevR', 18)))));
   col.append(el('div', { class: 'section' }, 'Apparence'));
-  const ch = el('div', { class: 'choice' });
-  [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].forEach(([v, l]) =>
+  const ch = el('div', { class: 'seg' });
+  [['auto', 'Auto'], ['dark', 'Sombre'], ['light', 'Clair']].forEach(([v, l]) =>
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
-  col.append(el('div', { class: 'card' }, ch));
+  col.append(el('div', { class: 'card', style: 'padding:16px 16px 10px' }, el('div', { style: 'font-size:16px' }, 'Thème'), ch, el('div', { class: 'caption' }, 'Auto : suit le mode sombre ou clair du téléphone')));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
   if (typeof reglagesAide === 'function') col.append(...reglagesAide());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 12'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 13'));
   return col;
 }
 

@@ -245,21 +245,54 @@ function endFlow() {
   ]);
 }
 
-// ---------- Onglet Heures
+// ---------- Onglet Heures (recopié de HeuresUi.kt, Week.kt, MonthView)
 const HV = { month: false, woff: 0, moff: 0 };
+const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+function dayMonth(d) { return d.getDate() + ' ' + MOIS_C[d.getMonth()]; }
+function rangeLabel(from, to) { return dayMonth(from) + ' - ' + dayMonth(to || addDays(from, 6)); }
+ICONS.calendar = '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>';
+ICONS.chevR = '<path d="M9 6l6 6-6 6"/>';
 function periodBar(label, canNext, onPrev, onNext) {
-  return el('div', { class: 'row', style: 'background:var(--card2);border-radius:14px;padding:4px' },
-    el('button', { class: 'icon-btn', 'aria-label': 'Précédent', onclick: onPrev, style: 'font-size:26px' }, '‹'),
-    el('div', { class: 'grow bold', style: 'text-align:center' }, label),
-    el('button', { class: 'icon-btn', 'aria-label': 'Suivant', onclick: onNext, style: 'font-size:26px;' + (canNext ? '' : 'visibility:hidden') }, '›'));
+  return el('div', { class: 'pbar' },
+    el('button', { class: 'icon-btn', 'aria-label': 'Période précédente', onclick: onPrev }, icon('back')),
+    el('div', { class: 'pill', onclick: () => sheet('Afficher', null, [
+      { label: 'Semaine', kind: HV.month ? 'secondary' : 'primary', go: () => { HV.month = false; render(); } },
+      { label: 'Mois', kind: HV.month ? 'primary' : 'secondary', go: () => { HV.month = true; render(); } }]) },
+      el('span', { style: 'color:var(--accentText);display:inline-flex' }, icon('calendar', 18)),
+      el('span', { class: 'lbl' }, label), el('span', { class: 'badge sup' }, HV.month ? 'Mois' : 'Semaine')),
+    el('button', { class: 'icon-btn', 'aria-label': 'Période suivante', onclick: () => { if (canNext) onNext(); }, style: canNext ? '' : 'color:var(--border)' }, icon('chevR')));
 }
-function splitTiles(n, s25, s50) { return el('div', { class: 'tiles' }, tile('Normales', dur(n)), tile('Sup. +25 %', dur(s25)), tile('Sup. +50 %', dur(s50))); }
+function colorTile(label, v, color) { return el('div', { class: 'tile' }, el('div', { class: 'l' }, el('span', { class: 'dot', style: 'background:var(' + color + ')' }), label.replace(/ /g, '\u00a0')), el('div', { class: 'v' }, dur(v))); }
+function splitTiles(n, s25, s50) { return el('div', { class: 'tiles' }, colorTile('Normales', n, '--normal'), colorTile('Sup. +25 %', s25, '--s25'), colorTile('Sup. +50 %', s50, '--s50')); }
+function segBar(n, s25, s50, minScale) {
+  const w = n + s25 + s50, scale = Math.max(w, minScale);
+  const part = (ms, c) => ms > 0 ? el('div', { style: 'flex:' + (ms / scale) + ' 0 0;background:var(' + c + ')' }) : null;
+  return el('div', { class: 'segbar' }, part(n, '--normal'), part(s25, '--s25'), part(s50, '--s50'), scale - w > 0 ? el('div', { style: 'flex:' + ((scale - w) / scale) + ' 0 0' }) : null);
+}
+function badge(t, cls) { return el('span', { class: 'badge ' + cls }, t); }
+function dayBadges(date, night) {
+  const b = [];
+  if (night >= 15 * MIN) b.push(badge('Nuit ' + dur(night), 'night'));
+  if (date.getDay() === 0) b.push(badge('Dimanche', 'sup'));
+  if (Feries.name(date)) b.push(badge('Férié', 'sup'));
+  return b.length ? el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, ...b) : null;
+}
+function listRow(title, sub, hl, mid, value, onClick, over = '') {
+  return el('div', { class: 'lrow' + (hl ? ' hl' : '') + (onClick ? ' click' : ''), onclick: onClick || null },
+    el('div', { class: 't' }, el('b', {}, title), el('span', {}, sub)),
+    el('div', { class: 'mid' }, mid),
+    value ? el('div', { class: 'val' + (over ? ' over' : ''), style: value.length > 6 ? 'font-size:13px' : '' }, value, over ? el('small', {}, over) : null) : null);
+}
 function agenceSplit(days) {
   const by = {}; days.forEach(x => (by[x.agence] = by[x.agence] || []).push(x));
   const names = Object.keys(by); if (names.length < 2) return null;
-  const box = el('div', { class: 'col', style: 'gap:0;background:var(--card2);border-radius:12px;padding:2px 12px;display:none' },
-    ...names.map(n => { const l = by[n], w = l.reduce((s, x) => s + x.worked, 0), s = l.reduce((s, x) => s + x.s25 + x.s50, 0);
-      return el('div', { class: 'row', style: 'padding:8px 0' }, el('div', { class: 'grow bold small' }, n), el('div', { class: 'small' }, dur(w) + (s > 0 ? ' · sup ' + dur(s) : ''))); }));
+  const sorted = names.sort((a, b) => by[b].reduce((s, x) => s + x.worked, 0) - by[a].reduce((s, x) => s + x.worked, 0));
+  const box = el('div', { class: 'col', style: 'gap:0;background:var(--card2);border-radius:12px;padding:2px 12px' },
+    ...sorted.map((n, i) => { const l = by[n], sum = f => l.reduce((s, x) => s + x[f], 0);
+      const det = [dur(sum('normal')) + ' norm.', sum('s25') > 0 ? dur(sum('s25')) + ' +25 %' : null, sum('s50') > 0 ? dur(sum('s50')) + ' +50 %' : null].filter(Boolean).join(' · ');
+      return el('div', { class: 'row', style: 'padding:8px 0;' + (i ? 'border-top:1px solid var(--line)' : '') },
+        el('div', { class: 'grow' }, el('div', { class: 'bold small' }, n), el('div', { class: 'caption', style: 'color:var(--muted)' }, det)),
+        el('div', { class: 'bold', style: 'font-variant-numeric:tabular-nums' }, dur(sum('worked')))); }));
   return el('div', { class: 'col', style: 'gap:8px' }, foldButton('▾ Par agence · ' + (names.length <= 3 ? names.join(', ') : names.length + ' agences'), [box]), box);
 }
 function foldButton(more, hidden, less = '▴ Réduire') {
@@ -268,118 +301,120 @@ function foldButton(more, hidden, less = '▴ Réduire') {
   hidden.forEach(h => h.style.display = 'none');
   return b;
 }
-function ferieLine(chomes, workedMs, nWorked) {
-  if (chomes.length + nWorked < 2 && !(chomes.length && nWorked)) {
-    if (!chomes.length && !nWorked) return null;
-  }
-  const paid = chomes.filter(f => f.paid).reduce((s, f) => s + f.minutes * MIN, 0);
-  const parts = [];
-  if (chomes.length) parts.push(chomes.length + ' chômé' + (chomes.length > 1 ? 's' : '') + ' · ' + dur(paid) + ' payées');
-  if (nWorked) parts.push(nWorked + ' travaillé' + (nWorked > 1 ? 's' : '') + ' · ' + dur(workedMs));
-  return el('div', { class: 'band turq small' }, 'Fériés : ' + parts.join(' · '));
+/** Total des fériés : seulement à partir de 2 (un seul : sa pastille suffit) */
+function ferieTotal(chomes, workedMs, nWorked) {
+  const paid = chomes.filter(f => f.paid); if (paid.length + nWorked < 2) return null;
+  const parts = []; if (paid.length) parts.push(dur(paid.reduce((s, f) => s + f.minutes * MIN, 0)) + ' payées'); if (nWorked) parts.push(dur(workedMs) + ' travaillées');
+  return el('span', { class: 'pill2', style: 'background:var(--supBg);color:var(--supText);align-self:flex-start' }, (paid.length + nWorked > 1 ? 'Fériés : ' : 'Férié : ') + parts.join(' · '));
 }
-const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-function rangeLabel(mon) { const sun = addDays(mon, 6); return mon.getDate() + ' ' + MOIS_C[mon.getMonth()] + ' – ' + sun.getDate() + ' ' + MOIS_C[sun.getMonth()]; }
-function segBar(n, s25, s50, max) {
-  const w = v => Math.min(100, v / max * 100) + '%';
-  return el('div', { style: 'display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--card2)' },
-    el('div', { style: 'width:' + w(n) + ';background:var(--green)' }), el('div', { style: 'width:' + w(s25) + ';background:var(--accent)' }), el('div', { style: 'width:' + w(s50) + ';background:var(--red)' }));
+function headerLink(title, link, onClick) { return el('div', { class: 'hlink' }, el('div', { class: 'ttl' }, title), link ? el('button', { onclick: onClick }, link) : null); }
+function Legende() {
+  const col = el('div', { class: 'col' }); col.append(backHeader('Légende'));
+  const line = (dot, t, s) => el('div', { class: 'rowi' }, dot, el('div', { class: 'grow' }, el('div', { class: 'bold' }, t), el('div', { class: 'sub' }, s)));
+  const d = c => el('span', { class: 'dot', style: 'display:inline-block;width:12px;height:12px;border-radius:6px;background:var(' + c + ')' });
+  col.append(el('div', { class: 'rows' }, line(d('--normal'), 'Normales', 'Jusqu\'à 35 h dans la semaine, par agence'), line(d('--s25'), 'Sup. +25 %', 'De la 36e à la 43e heure'), line(d('--s50'), 'Sup. +50 %', 'À partir de la 44e heure'),
+    line(badge('Nuit', 'night'), 'Nuit', 'Travail entre 21h et 6h'), line(badge('Férié', 'sup'), 'Férié / Dimanche', 'À comparer avec ta fiche de paie'),
+    line(el('span', { style: 'color:var(--red);font-weight:700' }, '+0h30'), 'Journée trop longue', 'Au-delà de 12 h, ou 10 h la nuit')));
+  return col;
 }
 
-function HeuresView(col) {
-  const seg = el('div', { class: 'choice' });
-  [[false, 'Semaine'], [true, 'Mois']].forEach(([v, l]) => seg.append(el('button', { class: HV.month === v ? 'on' : '', onclick: () => { HV.month = v; render(); } }, l)));
-  col.append(seg);
-  if (HV.month) monthView(col); else weekView(col);
-}
+function HeuresView(col) { if (HV.month) monthView(col); else weekView(col); }
 
 function weekView(col) {
-  const today = dateOf(now()), mon = addDays(monday(today), HV.woff * 7);
-  col.append(periodBar(rangeLabel(mon), HV.woff < 0, () => { HV.woff--; render(); }, () => { HV.woff++; render(); }));
+  const today = dateOf(now()), mon = addDays(monday(today), HV.woff * 7), sun = addDays(mon, 6);
+  col.append(periodBar(rangeLabel(mon, sun), HV.woff < 0, () => { HV.woff--; render(); }, () => { HV.woff++; render(); }));
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
-  const ws = weeks(mon, addDays(mon, 6));
-  const all = ws.flatMap(w => w.days); const byKey = {}; all.forEach(x => byKey[dayKey(x.day)] = x);
-  const services = days.flatMap(d => Store.daysOn(iso(d))).filter(d => d.start > 0);
+  const recs = days.map(d => Store.daysOn(iso(d)));
+  const services = recs.flat().filter(d => d.start > 0);
   const total = services.reduce((s, d) => s + workedMs(d), 0);
-  const nDays = days.filter(d => Store.daysOn(iso(d)).some(x => x.start > 0)).length;
-  const card = el('div', { class: 'card' },
-    el('div', { class: 'row' }, el('div', { class: 'grow' }, el('div', { class: 'muted small' }, 'Heures de la semaine'), el('div', { class: 'big' }, dur(total))),
-      el('div', { class: 'muted small', style: 'text-align:right' }, nDays + ' jour' + (nDays > 1 ? 's' : ''), el('br'), [...new Set(ws.map(w => w.agence))].join(', '))));
+  const nWorked = recs.filter(r => r.some(d => d.start > 0)).length;
+  const ws = weeks(mon, sun); const byKey = {}; ws.flatMap(w => w.days).forEach(x => byKey[dayKey(x.day)] = x);
+  const ags = [...new Set(ws.map(w => w.agence))];
+  const card = el('div', { class: 'card', style: 'gap:8px' },
+    el('div', { class: 'row', style: 'align-items:flex-start' }, el('div', { class: 'grow' }, el('div', { style: 'font-size:13px;color:var(--muted)' }, 'Heures de la semaine'), el('div', { style: 'font-size:32px;font-weight:700;font-variant-numeric:tabular-nums' }, dur(total))),
+      el('div', { style: 'font-size:13px;color:var(--muted);text-align:right;white-space:pre-line' }, nWorked + ' jour' + (nWorked > 1 ? 's' : '') + (ags.length ? '\n' + ags.join(', ') : ''))));
   if (total > 0) card.append(splitTiles(ws.reduce((s, w) => s + w.normal, 0), ws.reduce((s, w) => s + w.s25, 0), ws.reduce((s, w) => s + w.s50, 0)));
-  const as = agenceSplit(all); if (as) card.append(as);
+  const as = agenceSplit(ws.flatMap(w => w.days)); if (as) card.append(as);
   const wf = services.filter(d => Feries.name(parseDate(d.date)));
-  const fl = ferieLine(days.filter(d => d <= today).map(ferieChome).filter(Boolean), wf.reduce((s, d) => s + workedMs(d), 0), new Set(wf.map(d => d.date)).size);
-  if (fl) card.append(fl);
-  col.append(card, el('div', { class: 'section' }, 'Détail par jour'));
+  const ft = ferieTotal(days.filter(d => d <= today).map(ferieChome).filter(Boolean), wf.reduce((s, d) => s + workedMs(d), 0), new Set(wf.map(d => d.date)).size); if (ft) card.append(ft);
+  col.append(card, headerLink('Détail par jour', '? Légende', () => push(Legende)));
 
-  const missions = Store.missions();
-  const rows = [];
-  days.forEach(date => {
-    const list = Store.daysOn(iso(date)); const isToday = iso(date) === iso(today); const future = date > today;
-    const name = JOURS[date.getDay()].slice(0, 3) + ' ' + date.getDate();
+  const missions = Store.missions(); const rows = [];
+  days.forEach((date, i) => {
+    const list = recs[i]; const isToday = iso(date) === iso(today); const future = date > today;
+    const name = JOURS[date.getDay()].slice(0, 3);
     const worked = list.filter(d => d.start > 0);
-    if (worked.length) worked.forEach(d => {
+    if (worked.length) { worked.forEach(d => {
       const dh = byKey[dayKey(d)]; const ms = workedMs(d); const active = d.end == null;
-      rows.push([isToday, dayRow(name + ((d.n || 1) > 1 ? ' · ' + d.n + 'e' : ''), isToday,
-        active ? el('div', { style: 'height:9px;border-radius:5px;background:var(--green);width:' + Math.min(100, ms / (12 * HOUR) * 100) + '%' }) : segBar(dh ? dh.normal : ms, dh ? dh.s25 : 0, dh ? dh.s50 : 0, 12 * HOUR),
-        active ? 'en cours' : dur(ms), () => push(() => DayDetail(date)))]);
-    });
-    else {
-      const d = list[0]; const planned = missions.some(m => worksOn(m, date)); const f = !future ? ferieChome(date) : null;
-      let mid;
-      if (f) mid = el('span', { class: 'band turq small', style: 'padding:4px 10px' }, f.paid ? 'Férié chômé · ' + dur(f.minutes * MIN) + ' payées' : 'Férié chômé · non payé');
-      else if (d && d.repos) mid = el('span', { class: 'muted small' }, 'repos ✓');
-      else if (!planned && missions.some(m => !m.temp && covers(m, date))) mid = el('span', { class: 'small', style: 'color:' + (future ? 'var(--faint)' : 'var(--muted)') }, 'repos');
-      else if (future) mid = el('span', { class: 'small', style: 'color:var(--faint)' }, planned ? 'prévu' : '');
-      else if (planned && isToday) mid = el('span', { class: 'small', style: 'color:var(--faint)' }, 'prévu');
-      else if (planned) mid = el('div', { class: 'row' }, el('span', { class: 'grow small', style: 'color:var(--red)' }, 'non pointé'),
-        el('button', { class: 'btn secondary', style: 'min-height:40px;width:auto;padding:0 12px;font-size:13px', onclick: e => { e.stopPropagation(); const m = missions.find(x => worksOn(x, date)); Store.saveDay({ date: iso(date), missionId: m ? m.id : '', start: 0, end: null, pauses: [], sortiIdf: null, repos: true, repasMode: null, decouche: null, removed: [], added: [], n: 1, carte: 0 }); render(); } }, 'Repos'));
-      else mid = el('span', { class: 'small', style: 'color:var(--faint)' }, '—');
-      rows.push([isToday, dayRow(name, isToday, mid, '', future ? null : () => push(() => DayDetail(date)))]);
-    }
+      const mid = el('div', { class: 'col', style: 'gap:6px' },
+        active ? el('div', { class: 'segbar' }, el('div', { style: 'flex:' + Math.min(1, ms / (12 * HOUR)) + ' 0 0;background:var(--green)' })) : segBar(dh ? dh.normal : ms, dh ? dh.s25 : 0, dh ? dh.s50 : 0, 12 * HOUR),
+        dayBadges(date, dh ? dh.night : nightMs(d)));
+      const over = active ? 0 : Math.max(0, ms - limitHours(d) * HOUR);
+      rows.push([isToday, listRow(name, date.getDate() + ((d.n || 1) > 1 ? ' · ' + d.n + 'e' : ''), isToday, mid, active ? 'en cours' : dur(ms), () => push(() => DayDetail(date)), over > 0 ? '+' + dur(over) : '')]);
+    }); return; }
+    const d = list[0]; const planned = missions.some(m => worksOn(m, date)); const f = !future ? ferieChome(date) : null;
+    const txt = (t, c) => el('span', { style: 'font-size:14px;color:var(' + c + ')' }, t);
+    let mid;
+    if (f) mid = el('div', {}, badge(f.paid ? 'Férié chômé · ' + dur(f.minutes * MIN) + ' payées' : 'Férié chômé · non payé', 'sup'));
+    else if (d && d.repos) mid = txt('repos ✓', '--muted');
+    else if (!planned && missions.some(m => !m.temp && covers(m, date))) mid = txt('repos', future ? '--faint' : '--muted');
+    else if (future) mid = txt(planned ? 'prévu' : '', '--faint');
+    else if (planned && isToday) { const m = missions.find(x => worksOn(x, date)); mid = txt('prévu' + (m && m.startTime ? ' · ' + m.startTime : ''), '--faint'); }
+    else if (planned) mid = el('div', { class: 'row', style: 'gap:8px' }, el('span', { class: 'grow', style: 'font-size:14px;color:var(--red)' }, 'non pointé'),
+      el('button', { style: 'font:inherit;font-size:13px;font-weight:600;border:1px solid var(--border);background:none;color:var(--text);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer', onclick: e => { e.stopPropagation(); const m = missions.find(x => worksOn(x, date)); Store.saveDay({ date: iso(date), missionId: m ? m.id : '', start: 0, end: null, pauses: [], sortiIdf: null, repos: true, repasMode: null, decouche: null, removed: [], added: [], n: 1, carte: 0 }); render(); } }, 'Repos'));
+    else mid = txt('—', '--faint');
+    rows.push([isToday, listRow(name, String(date.getDate()), isToday, mid, '', future ? null : () => push(() => DayDetail(date)))]);
   });
   const others = rows.filter(r => !r[0]).map(r => r[1]);
-  if (rows.some(r => r[0]) && others.length) col.append(foldButton('▾ Voir toute la semaine (' + days.filter(d => iso(d) !== iso(today)).length + ' jours)', others));
+  if (rows.some(r => r[0]) && others.length) col.append(foldButton('▾ Voir toute la semaine (' + days.filter(x => iso(x) !== iso(today)).length + ' jours)', others));
   rows.forEach(r => col.append(r[1]));
   col.append(el('div', { class: 'caption' }, 'Touche un jour pour corriger. Jour prévu sans pointage ni « Repos » = oubli.'));
-}
-function dayRow(name, isToday, mid, value, onClick) {
-  return el('div', { class: 'card', style: 'flex-direction:row;align-items:center;padding:12px 14px;gap:12px;' + (onClick ? 'cursor:pointer;' : '') + (isToday ? 'box-shadow:inset 0 0 0 1.5px var(--accent)' : ''), onclick: onClick || null },
-    el('div', { class: 'bold', style: 'width:58px' + (isToday ? ';color:var(--accentText)' : '') }, name),
-    el('div', { class: 'grow' }, mid),
-    value ? el('div', { class: 'bold', style: 'font-variant-numeric:tabular-nums' }, value) : null,
-    onClick ? el('span', { class: 'chev' }, '›') : null);
 }
 
 function monthView(col) {
   const t = new Date(); const ref = new Date(t.getFullYear(), t.getMonth() + HV.moff, 1);
-  const y = ref.getFullYear(), mo = ref.getMonth();
-  col.append(periodBar(MOIS[mo].charAt(0).toUpperCase() + MOIS[mo].slice(1) + ' ' + y, HV.moff < 0, () => { HV.moff--; render(); }, () => { HV.moff++; render(); }));
+  const y = ref.getFullYear(), mo = ref.getMonth(), first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0), today = dateOf(now());
+  col.append(periodBar(rangeLabel(first, last), HV.moff < 0, () => { HV.moff--; render(); }, () => { HV.moff++; render(); }));
   const md = monthDays(y, mo);
-  const total = md.reduce((s, x) => s + x.worked, 0);
-  const card = el('div', { class: 'card' }, el('div', { class: 'muted small' }, 'Heures du mois'), el('div', { class: 'big' }, dur(total)));
-  if (total > 0) card.append(splitTiles(md.reduce((s, x) => s + x.normal, 0), md.reduce((s, x) => s + x.s25, 0), md.reduce((s, x) => s + x.s50, 0)));
-  const pans = md.map(x => Paniers.compute(x.day)).flat().filter(p => p.state === Paniers.OK);
-  card.append(el('div', { class: 'row', style: 'background:var(--card2);border-radius:12px;padding:8px 12px' },
-    el('div', { class: 'grow bold small' }, 'Paniers'), el('div', { class: 'bold small' }, pans.length + ' · ' + Paniers.euros(pans.reduce((s, p) => s + p.cents, 0)))));
+  const feries = []; for (let d = new Date(first); d <= last; d = addDays(d, 1)) { const f = ferieChome(d); if (f) feries.push(f); }
+  if (!md.length && !feries.length) { col.append(el('div', { class: 'card' }, el('div', { style: 'font-size:18px;font-weight:700' }, 'Aucune journée pointée ce mois-ci'), el('div', { class: 'small muted' }, 'Les heures, heures sup, nuits, dimanches et paniers apparaîtront ici.'))); return; }
+  const sum = f => md.reduce((s, x) => s + x[f], 0);
+  const ags = [...new Set(md.map(x => x.agence))], nDates = new Set(md.map(x => iso(x.date))).size;
+  const card = el('div', { class: 'card', style: 'padding:18px;gap:12px' },
+    el('div', { class: 'row', style: 'align-items:flex-start' }, el('div', { class: 'grow' }, el('div', { style: 'font-size:13px;color:var(--muted)' }, 'Heures du mois'), el('div', { style: 'font-size:38px;font-weight:700;font-variant-numeric:tabular-nums' }, dur(sum('worked')))),
+      el('div', { style: 'font-size:13px;color:var(--muted);text-align:right;white-space:pre-line' }, nDates + ' jour' + (nDates > 1 ? 's' : '') + '\n' + ags.length + ' agence' + (ags.length > 1 ? 's' : ''))));
+  if (sum('worked') > 0) card.append(splitTiles(sum('normal'), sum('s25'), sum('s50')));
   const as = agenceSplit(md); if (as) card.append(as);
-  const last = new Date(y, mo + 1, 0); const today = dateOf(now());
-  const chomes = []; for (let d = new Date(y, mo, 1); d <= last && d <= today; d = addDays(d, 1)) { const f = ferieChome(d); if (f) chomes.push(f); }
+  card.append(el('div', { class: 'caption', style: 'color:var(--muted)' }, ags.length > 1 ? 'Sup comptées par semaine et par agence, au-delà de 35 h.' : 'Sup comptées par semaine, au-delà de 35 h.'));
+  card.append(el('div', { class: 'row', style: 'background:var(--card2);border-radius:12px;padding:8px 12px' }, el('div', { class: 'grow' }, el('div', { class: 'small bold', style: 'color:var(--muted)' }, 'dont nuit 21h–6h'), el('div', { class: 'caption', style: 'color:var(--muted)' }, 'comprises dans les heures ci-dessus')), el('div', { class: 'bold' }, dur(sum('night')))));
   const wf = md.filter(x => Feries.name(x.date));
-  const fl = ferieLine(chomes, wf.reduce((s, x) => s + x.worked, 0), new Set(wf.map(x => iso(x.date))).size); if (fl) card.append(fl);
-  col.append(card, el('div', { class: 'section' }, 'Par semaine'));
+  const ft = ferieTotal(feries.filter(f => f.date <= today), wf.reduce((s, x) => s + x.worked, 0), new Set(wf.map(x => iso(x.date))).size); if (ft) card.append(ft);
+  const pills = []; const sundays = md.filter(x => x.date.getDay() === 0);
+  if (sundays.length) pills.push(badge('Dimanche · ' + sundays.length + ' j · ' + dur(sundays.reduce((s, x) => s + x.worked, 0)), 'sup'));
+  wf.forEach(x => pills.push(badge('Férié ' + x.date.getDate() + '/' + (x.date.getMonth() + 1) + ' travaillé · ' + dur(x.worked), 'sup')));
+  feries.forEach(f => pills.push(badge(f.date > today ? 'Férié ' + f.date.getDate() + '/' + (f.date.getMonth() + 1) + ' à venir' + (f.paid ? ' · ' + dur(f.minutes * MIN) + ' si chômé' : '') : f.paid ? 'Férié ' + f.date.getDate() + '/' + (f.date.getMonth() + 1) + ' chômé · ' + dur(f.minutes * MIN) + ' payées' : 'Férié ' + f.date.getDate() + '/' + (f.date.getMonth() + 1) + ' chômé · non payé', 'sup')));
+  if (pills.length) card.append(el('div', { class: 'col', style: 'gap:6px;align-items:flex-start' }, ...pills));
+  col.append(card);
+  const pans = md.map(x => Paniers.compute(x.day)).flat().filter(p => p.state === Paniers.OK);
+  if (pans.length) col.append(el('div', { class: 'card', style: 'gap:8px' }, el('div', { style: 'font-size:15px;color:var(--muted)' }, 'Paniers du mois'),
+    el('div', { class: 'row', style: 'align-items:flex-end' }, el('div', { class: 'grow' }, el('div', { style: 'font-size:36px;font-weight:700' }, String(pans.length)), el('div', { class: 'caption', style: 'color:var(--muted)' }, pans.length > 1 ? 'paniers' : 'panier')),
+      el('div', { style: 'text-align:right' }, el('div', { style: 'font-size:22px;font-weight:700' }, Paniers.euros(Paniers.total(pans))), el('div', { class: 'caption', style: 'color:var(--muted)' }, 'montant')))));
+  col.append(headerLink('Par semaine', '? Légende', () => push(Legende)));
   const byWeek = {}; md.forEach(x => { const k = iso(monday(x.date)); (byWeek[k] = byWeek[k] || []).push(x); });
-  const keys = Object.keys(byWeek).sort();
-  if (!keys.length) col.append(el('div', { class: 'card soon' }, 'Aucune journée pointée ce mois-ci.'));
   const curMon = iso(monday(today));
-  const rows = keys.map(k => { const l = byWeek[k]; const mon = parseDate(k);
-    return [k === curMon, dayRow('S' + isoWeek(mon), k === curMon, el('span', { class: 'small muted' }, rangeLabel(mon) + ' · ' + new Set(l.map(x => iso(x.date))).size + ' j'), dur(l.reduce((s, x) => s + x.worked, 0)),
-      () => { HV.month = false; HV.woff = Math.round((monday(today) - mon) / -604800000); render(); })]; });
+  const rows = Object.keys(byWeek).sort().map(k => { const l = byWeek[k], m = parseDate(k), s = f => l.reduce((a, x) => a + x[f], 0);
+    return [k === curMon, listRow('S' + isoWeek(m), dayMonth(m), k === curMon, segBar(s('normal'), s('s25'), s('s50'), 50 * HOUR), dur(s('worked')), () => { HV.month = false; HV.woff = Math.round((m - monday(today)) / 604800000); render(); })]; });
   const others = rows.filter(r => !r[0]).map(r => r[1]);
   if (rows.some(r => r[0]) && others.length) col.append(foldButton('▾ Voir tout le mois (' + rows.length + ' semaines)', others));
   rows.forEach(r => col.append(r[1]));
 }
 function isoWeek(day) { const d = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())); const n = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - n); const y0 = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); return Math.ceil(((d - y0) / 86400000 + 1) / 7); }
+/** Limite du jour : 10 h si une partie du service tombe entre minuit et 5 h, sinon 12 h */
+function limitHours(d, t = now()) {
+  if (!(d.start > 0)) return 12; const end = d.end ?? t;
+  for (let day = addDays(dateOf(d.start), -1); day <= dateOf(end); day = addDays(day, 1)) if (d.start < at(day, 5, 0) && end > at(day, 0, 0)) return 10;
+  return 12;
+}
 
 // ---------- Corriger une journée (DayDetail)
 function timeInput(ms, onChange) {

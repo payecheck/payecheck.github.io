@@ -270,18 +270,61 @@ function idleViews(col) {
     col.append(paniersCard(last));
     ticker = setInterval(() => { if (now() - from >= HOUR) render(); }, 30000);
   }
-  // Bonjour + mission
-  col.append(el('div', { class: 'card' },
-    el('div', { style: 'font-size:22px;font-weight:700' }, 'Bonjour ' + Store.str('prenom')),
-    el('div', { style: 'font-size:18px;font-weight:700' }, missionName(m)),
-    m ? el('div', { class: 'muted small' }, (m.contrat ? m.agence : 'via ' + m.agence)) : null,
-    el('div', { style: 'text-align:right' }, el('button', { class: 'link', onclick: () => push(MissionPicker) }, 'Changer'))));
-  // Commencer
-  col.append(el('div', { class: 'card' },
-    el('div', { class: 'muted' }, longDate(new Date())),
-    el('div', { style: 'font-size:28px;font-weight:800' }, 'Commencer ma journée'),
-    el('button', { class: 'btn primary', onclick: () => { if (!m) return push(MissionPicker); Service.start(m); render(); } }, icon('hammers'), 'Début de service'),
-    el('div', { class: 'caption' }, 'Heure de l\'appui, modifiable dans la journée.')));
+  // Bonjour + mission (recopié de Pointage.greeting)
+  const today = dateOf(t), tomorrow = addDays(today, 1);
+  const hello = (new Date().getHours() >= 5 && new Date().getHours() <= 17 ? 'Bonjour' : 'Bonsoir') + (Store.str('prenom') ? ' ' + Store.str('prenom') : '');
+  const g = el('div', { class: 'card', style: 'padding:12px 16px 4px;gap:2px' }, el('div', { style: 'font-size:19px;font-weight:700' }, hello));
+  if (m) {
+    const sal = Store.str('profil') === 'salarie';
+    g.append(el('div', { style: 'font-size:16px;font-weight:600;padding-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, sal ? (m.societe || m.contrat) : (m.societe || m.agence)));
+    const saved = Store.daysOn(iso(today))[0];
+    const via = sal ? (m.contrat || '') : (m.societe ? 'via ' + m.agence : '');
+    const prise = saved && saved.repos && !(saved.start > 0) ? 'repos aujourd\'hui' : m.startTime ? 'prise de poste ' + m.startTime : '';
+    const sub = [via, prise, m.equipage ? 'double équipage' : ''].filter(Boolean).join(' · ');
+    if (sub) g.append(el('div', { style: 'font-size:13px;color:var(--muted)' }, sub));
+    const sd = m.startDate ? parseDate(m.startDate) : null;
+    const hint = sd && sd > today ? 'Ta mission commence le ' + sd.getDate() + '/' + String(sd.getMonth() + 1).padStart(2, '0')
+      : covers(m, today) && !worksOn(m, today) ? 'Jour de repos dans ta mission' : !worksOn(m, today) ? 'Jour non prévu dans ta mission' : null;
+    if (hint) g.append(el('div', { style: 'font-size:13px;font-weight:600;color:var(--accentText)' }, hint));
+  } else g.append(el('div', { style: 'font-size:16px;font-weight:600;padding-top:4px' }, 'Sans mission'));
+  g.append(el('div', { style: 'text-align:right' }, el('button', { class: 'link', onclick: () => push(MissionPicker) }, 'Changer')));
+  col.append(g);
+  // Commencer (recopié de Pointage.startCard)
+  const sc = el('div', { class: 'card', style: 'padding:20px;gap:12px' },
+    el('div', { style: 'font-size:14px;color:var(--muted)' }, longDate(new Date())),
+    el('div', { style: 'font-size:24px;font-weight:700' }, 'Commencer ma journée'));
+  const bn = m ? (ferieBanner(m, today) || endBanner(m, today)) : null; if (bn) sc.append(bn);
+  sc.append(el('button', { class: 'btn primary', onclick: () => { if (!m) return push(MissionPicker); Service.start(m); render(); } }, icon('hammers'), 'Début de service'),
+    el('div', { class: 'caption', style: 'color:var(--faint)' }, 'Heure de l\'appui, modifiable dans la journée.'));
+  if (m) {
+    const next = worksOn(m, tomorrow) ? null : Store.missions().find(x => x.id !== m.id && !x.temp && !x.closed && worksOn(x, tomorrow));
+    const tSaved = Store.daysOn(iso(tomorrow))[0];
+    if (next) sc.append(el('div', { class: 'caption', style: 'color:var(--muted)' }, 'Demain : ' + [(next.societe || next.agence) + (next.societe ? ' (' + next.agence + ')' : ''), next.startTime ? 'prise de poste ' + next.startTime : ''].filter(Boolean).join(' · ')));
+    else if (covers(m, tomorrow) && !worksOn(m, tomorrow) && !(tSaved && tSaved.start > 0)) sc.append(el('div', { class: 'caption', style: 'color:var(--muted)' }, 'Demain : repos prévu dans ta mission.'));
+  }
+  col.append(sc);
+}
+
+/** Férié aujourd'hui ou demain (recopié de Pointage.ferieBanner) */
+function ferieBanner(m, today) {
+  const pick = [[today, 'Aujourd\'hui'], [addDays(today, 1), 'Demain']].find(x => Feries.name(x[0])); if (!pick) return null;
+  const [d, quand] = pick; const saved = Store.daysOn(iso(d))[0];
+  if (saved && saved.start > 0) return null;
+  const chome = !!(saved && saved.repos), planned = worksOn(m, d), f = ferieChome(d);
+  const pay = !f ? 'non payé (hors mission)' : !f.paid ? 'non payé' : chome ? dur(f.minutes * MIN) + ' payées' : dur(f.minutes * MIN) + ' payées si chômé';
+  const sub = chome ? 'Chômé · ' + pay : planned ? 'Prévu travaillé dans ta mission · ' + pay : 'Pas prévu dans ta mission · ' + pay;
+  const dd = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+  const b = el('div', { class: 'fband' }, el('div', { class: 'a' }, quand + ' ' + dd + ' : férié (' + Feries.name(d) + ')'), el('div', { class: 'b' }, sub));
+  if (planned && !saved) { b.style.paddingBottom = '4px'; b.append(el('div', { style: 'text-align:right' }, el('button', { class: 'link', onclick: () => { Store.saveDay({ date: iso(d), missionId: m.id, start: 0, end: null, pauses: [], sortiIdf: null, repos: true, repasMode: null, decouche: null, removed: [], added: [], n: 1, carte: 0 }); render(); } }, 'Je ne travaille pas'))); }
+  return b;
+}
+/** Dernier jour de la mission (recopié de Pointage.endBanner) */
+function endBanner(m, today) {
+  if (!m.endDate || m.endDate !== iso(today)) return null;
+  return el('div', { style: 'background:var(--card2);border-radius:12px;padding:9px 12px 4px' },
+    el('div', { style: 'font-size:14px;font-weight:600' }, 'Dernier jour de ta mission'),
+    el('div', { style: 'font-size:13px;color:var(--muted)' }, [m.societe, 'fin du contrat aujourd\'hui'].filter(Boolean).join(' · ')),
+    el('div', { style: 'text-align:right' }, el('button', { class: 'link', onclick: () => push(() => MissionEdit(m.id)) }, 'Prolonger')));
 }
 
 function serviceCard(col, d) {

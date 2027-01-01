@@ -11,7 +11,8 @@ function quickStartViews(col) {
   const sal = Store.salarie();
   col.append(el('div', { class: 'hlink' }, el('div', { class: 'ttl' }, sal ? 'Employeur à compléter' : 'Sans mission'),
     el('button', { style: 'color:var(--warn)', onclick: quickComplete }, 'Compléter')));
-  col.append(el('div', { class: 'card', style: 'padding:20px;gap:12px' },
+  if (typeof startCardX === 'function') startCardX(col, SansM.get(), dateOf(now()), addDays(dateOf(now()), 1));
+  else col.append(el('div', { class: 'card', style: 'padding:20px;gap:12px' },
     el('div', { style: 'font-size:14px;color:var(--muted)' }, longDate(new Date())),
     el('div', { style: 'font-size:24px;font-weight:700' }, 'Commencer ma journée'),
     el('button', { class: 'btn primary', onclick: () => SansM.start() }, icon('hammers'), 'Début de service'),

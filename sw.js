@@ -1,6 +1,6 @@
 // Marche sans internet : l'appli est gardée sur le téléphone, mise à jour en arrière-plan
-const CACHE = 'payecheck-v10';
-const FILES = ['./', 'index.html', 'style.css?v=10', 'lot2.js?v=10', 'lot3.js?v=10', 'lot4.js?v=10', 'lot5.js?v=10', 'lot6.js?v=10', 'lot7.js?v=10', 'lot8.js?v=10', 'lot9.js?v=10', 'droits.js?v=10', 'app.js?v=10', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'payecheck-v11';
+const FILES = ['./', 'index.html', 'style.css?v=11', 'lot2.js?v=11', 'lot3.js?v=11', 'lot4.js?v=11', 'lot5.js?v=11', 'lot6.js?v=11', 'lot7.js?v=11', 'lot8.js?v=11', 'lot9.js?v=11', 'lot10.js?v=11', 'droits.js?v=11', 'app.js?v=11', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

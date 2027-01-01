@@ -253,8 +253,8 @@ function Pointage() {
   if (state.sub === 2) { ReposView(col); return col; }
 
   const d = Store.activeDay();
-  if (d && runningPause(d)) pauseCard(col, d);
-  else if (d) serviceCard(col, d);
+  if (d && runningPause(d)) (typeof pauseCardX === 'function' ? pauseCardX : pauseCard)(col, d);
+  else if (d) (typeof serviceCardX === 'function' ? serviceCardX : serviceCard)(col, d);
   else idleViews(col);
   return col;
 }
@@ -273,12 +273,18 @@ function idleViews(col) {
       el('div', { class: 'row' }, el('div', { class: 'grow', style: 'font-size:20px;font-weight:700' }, 'Journée terminée ✓'),
         el('button', { class: 'icon-btn', 'aria-label': 'Fermer le résumé', onclick: () => { Store.set('summaryClosed', last.end, 'l'); render(); } }, '✕')),
       el('div', { class: 'muted small' }, hm(last.start) + ' → ' + hm(last.end)),
-      atPause ? el('div', { class: 'caption' }, 'Fin mise au début de ta coupure') : null));
+      atPause ? el('div', { class: 'caption' }, 'Fin mise au début de ta coupure') : null,
+      last.sortiIdf === true ? el('div', {}, el('span', { class: 'pill2', style: 'color:var(--warnText);background:var(--warnBg)' }, 'Sorti de l\'Île-de-France : repas classique')) : null));
     col.append(hoursCard(last, last.end));
     col.append(last.missionId === SANS_MISSION && typeof sansDayBlock === 'function' ? sansDayBlock(last) : paniersCard(last, false));
+    if (typeof restBannerX === 'function') col.append(el('button', { class: 'btn secondary', onclick: () => push(() => DayDetail(dateOf(last.start))) }, 'Voir / modifier la journée'),
+      el('button', { class: 'link', style: 'align-self:center', onclick: () => { const x = Store.dayMap()[dayKey(last)]; if (x) { x.end = null; Store.saveDay(x); } render(); } }, 'Reprendre le service (fin appuyée par erreur)'));
     ticker = setInterval(() => { if (now() - from >= HOUR) render(); }, 30000);
   }
-  const sw = typeof sansWarnLine === 'function' ? sansWarnLine() : null; if (sw) col.append(sw);
+  // Repos pas fini : le temps restant et le bouton gris, rien d'autre (Pointage.restCard)
+  if (last && typeof restBannerX === 'function') { const b = restBannerX(); if (b && b.waitUntil > t) { restCardX(col, b, m, summary ? null : last); return; } }
+  // Journées sans mission : dans la cloche « À voir », comme Android (plus de bandeau ici)
+  const sw = typeof restBannerX !== 'function' && typeof sansWarnLine === 'function' ? sansWarnLine() : null; if (sw) col.append(sw);
   if (!m && Store.bool('quickStart') && typeof quickStartViews === 'function') return quickStartViews(col);
   if (!m && typeof noMissionCard === 'function') return noMissionCard(col);
   // Bonjour + mission (recopié de Pointage.greeting)
@@ -300,6 +306,7 @@ function idleViews(col) {
   } else g.append(el('div', { style: 'font-size:16px;font-weight:600;padding-top:4px' }, 'Sans mission'));
   g.append(el('div', { style: 'text-align:right' }, el('button', { class: 'link', onclick: () => push(MissionPicker) }, 'Changer')));
   col.append(g);
+  if (typeof startCardX === 'function') return startCardX(col, m, today, tomorrow);
   // Commencer (recopié de Pointage.startCard)
   const sc = el('div', { class: 'card', style: 'padding:20px;gap:12px' },
     el('div', { style: 'font-size:14px;color:var(--muted)' }, longDate(new Date())),
@@ -422,7 +429,7 @@ function Reglages() {
   col.append(el('div', { class: 'card' }, ch));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
   if (typeof reglagesAide === 'function') col.append(...reglagesAide());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 10'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 11'));
   return col;
 }
 

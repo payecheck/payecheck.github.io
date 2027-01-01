@@ -55,7 +55,7 @@ function pausesPendant(d, t = now()) {
 const AIDE_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeFLhZYqqnpmV4JsA9JVzFMn8dPar4KB5xfEFIgFZOgKUAsTw/viewform';
 const aideUrl = type => AIDE_FORM + '?usp=pp_url&entry.2016446125=' + encodeURIComponent(type) + '&entry.1982476065=' + encodeURIComponent('web ' + WEB_VERSION)
   + '&entry.461643314=' + encodeURIComponent(Store.salarie() ? 'Salarié' : 'Intérimaire');
-const WEB_VERSION = '10';
+const WEB_VERSION = '11';
 const FAQ_FICHE = { 'Pourquoi mes heures sup ne collent pas avec ma fiche ?': 'heures-sup', 'Pourquoi deux pauses, Travail et Conduite ?': 'pauses-travail', "C'est quoi l'amplitude ?": 'amplitude' };
 // Mêmes questions qu'Android ; les réponses qui parlent de fonctions Android sont dites pour l'iPhone
 const FAQ = [

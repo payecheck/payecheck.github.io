@@ -267,7 +267,7 @@ function claimDraft(y, mo, ag) {
   let body = 'Bonjour,\n\nAprès vérification de ma fiche de paie de ' + month + (soc.length && !sal ? ' (mission ' + soc.join(', ') + ')' : '');
   body += lines.length ? ', je constate les écarts suivants avec mes heures réelles :\n' + lines.join('\n') + '\n' : ', je souhaite vous signaler :\n\n';
   body += '\nVous trouverez mon relevé détaillé en pièce jointe. ' + (suite ? 'Merci de régulariser sur la prochaine paie.\n\n' : (sal ? 'Mon contrat étant terminé' : 'Ma mission étant terminée') + ', merci de me verser cette somme par virement dans les plus brefs délais.\n\n');
-  body += 'Cordialement,\n' + name;
+  body += 'Cordialement,\n' + (typeof signature === 'function' ? signature() : name);
   const summary = short.join(' + ') + (cents > 0 ? ' · ' + Paniers.euros(cents) : '');
   return { to: agencyMail(ag), subject: 'Réclamation paie ' + month + (name ? ' – ' + name : ''), body, summary, empty: !lines.length };
 }
@@ -294,7 +294,7 @@ function ReclamationScreen(y, mo, ag) {
   const cb = el('input', { type: 'checkbox' }); cb.checked = st.attach; cb.addEventListener('change', () => st.attach = cb.checked);
   form.append(el('label', { class: 'row', style: 'gap:10px;min-height:44px;font-size:15px' }, cb, 'Joindre le relevé PDF'));
   if (!st.to.trim()) form.append(el('div', { class: 'caption', style: 'color:var(--accentText)' }, Store.salarie() ? 'Pas d\'adresse du service paie : ajoute-la dans Emploi ou écris-la ici.' : 'Pas d\'adresse : ajoute-la dans la mission ou écris-la ici.'));
-  const signName = () => { const n = fullName(); if (n) { if (!st.body.includes(n)) st.body = st.body.trimEnd() + '\n' + n; if (!st.subject.includes(n)) st.subject = st.subject.trimEnd() + ' – ' + n; } render(); };
+  const signName = () => { const n = fullName(); if (n) { const sg = typeof signature === 'function' ? signature() : n; if (!st.body.includes(n)) st.body = st.body.trimEnd() + '\n' + sg; if (!st.subject.includes(n)) st.subject = st.subject.trimEnd() + ' – ' + n; } render(); };
   if (!fullName()) form.append(el('div', {}, el('button', { class: 'link', onclick: () => askName(signName) }, 'Ajoute ton nom pour signer')));
   const send = async () => {
     if (!fullName()) return askName(signName);

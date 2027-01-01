@@ -273,7 +273,7 @@ function idleViews(col) {
       el('div', { class: 'muted small' }, hm(last.start) + ' → ' + hm(last.end)),
       atPause ? el('div', { class: 'caption' }, 'Fin mise au début de ta coupure') : null));
     col.append(hoursCard(last, last.end));
-    col.append(paniersCard(last));
+    col.append(paniersCard(last, false));
     ticker = setInterval(() => { if (now() - from >= HOUR) render(); }, 30000);
   }
   // Bonjour + mission (recopié de Pointage.greeting)
@@ -343,7 +343,7 @@ function serviceCard(col, d) {
       tile('Amplitude', dur(t - d.start)), tile('Pauses', dur(pausesMs(d, t))), tile('Nuit 21h–6h', dur(nightMs(d, t)))),
     el('button', { class: 'btn secondary', onclick: () => push(PauseScreen) }, nextPauseMinutes() ? 'Pause 2 sur 2 · ' + nextPauseMinutes() + ' min' : 'Pause'),
     el('button', { class: 'btn primary', onclick: () => endFlow() }, 'Fin de service')));
-  col.append(paniersCard(d));
+  col.append(paniersCard(d, false));
   ticker = setInterval(render, 30000);
 }
 
@@ -413,7 +413,8 @@ function Reglages() {
   [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].forEach(([v, l]) =>
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
   col.append(el('div', { class: 'card' }, ch));
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 5'));
+  if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 7'));
   return col;
 }
 

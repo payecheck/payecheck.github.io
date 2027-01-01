@@ -163,33 +163,34 @@ const Paniers = {
   total(list) { return list.filter(x => x.state === this.OK).reduce((s, x) => s + x.cents, 0); },
 };
 
-// ---------- Carte « Paniers du jour »
-function paniersCard(d) {
-  const list = Paniers.compute(d);
-  const wrap = el('div', { class: 'col', style: 'gap:10px' });
+// ---------- Carte « Paniers du jour » (PaniersUi.card) — showRule = false sur l'onglet Jour
+function paniersCard(d, showRule = true) {
+  const list = Paniers.compute(d).filter(p => p.state !== Paniers.NON), live = d.end == null;
+  const wrap = el('div', { class: 'col', style: 'gap:8px' });
   wrap.append(el('div', { class: 'row', style: 'margin:6px 4px -2px' }, el('div', { class: 'grow section', style: 'margin:0' }, 'Paniers du jour'),
-    el('div', { class: 'bold', style: 'color:var(--accentText)' }, 'total ' + Paniers.euros(Paniers.total(list)))));
+    el('div', { class: 'bold', style: 'color:' + (live ? 'var(--muted)' : 'var(--accentText)') }, (live ? 'acquis ' : 'total ') + Paniers.euros(Paniers.total(list)))));
+  if (!list.length) wrap.append(el('div', { class: 'muted', style: 'font-size:14px' }, live ? "Aucun panier possible aujourd'hui." : 'Aucun panier pour cette journée.'));
+  const m = Store.mission(d.missionId);
+  if (m && showRule && typeof regleLabel === 'function') wrap.append(el('div', { class: 'row', style: 'gap:4px' },
+    el('div', { class: 'grow caption', style: 'color:var(--muted);padding-left:4px' }, 'Règle : ' + regleLabel(m).toLowerCase()),
+    el('button', { class: 'link', onclick: () => push(() => MissionEdit(m.id)) }, 'Modifier')));
   const stateTxt = s => s === Paniers.OK ? ['✓ acquis', 'var(--green)'] : s === Paniers.EN_COURS ? ['en cours', 'var(--accentText)'] : s === Paniers.POSSIBLE ? ['possible', 'var(--muted)'] : s === Paniers.RETIRE ? ['retiré', 'var(--faint)'] : ['non', 'var(--faint)'];
-  if (list.length) wrap.append(el('div', { class: 'rows' }, ...list.map(p => {
-    const [t, c] = stateTxt(p.state);
-    return el('div', { class: 'rowi click', onclick: () => panierMenu(d, p) },
-      el('div', { class: 'grow' }, el('div', { class: 'bold', style: p.state >= Paniers.NON ? 'color:var(--muted)' : '' }, p.label), el('div', { class: 'sub' }, p.info)),
-      el('div', { style: 'text-align:right' }, el('div', { class: 'bold' }, Paniers.euros(p.cents)), el('div', { class: 'small bold', style: 'color:' + c }, t)));
-  })));
-  else wrap.append(el('div', { class: 'caption' }, 'Aucun panier pour ce jour.'));
-  wrap.append(el('button', { class: 'dashed', onclick: () => addPanier(d) }, '+ Ajouter un panier'));
-  wrap.append(el('div', { class: 'caption' }, 'Pour un panier accordé exceptionnellement ce jour-là.'));
+  list.forEach(p => {
+    const [t, c] = stateTxt(p.state), dim = p.state !== Paniers.OK && p.state !== Paniers.EN_COURS;
+    const bg = p.state === Paniers.EN_COURS ? 'background:var(--warnBg);box-shadow:inset 0 0 0 1px var(--accent)' : p.state === Paniers.POSSIBLE ? 'background:var(--card);border:1px dashed var(--border)' : 'background:var(--card);box-shadow:inset 0 0 0 1px var(--line)';
+    wrap.append(el('div', { class: 'row click', style: 'gap:12px;border-radius:14px;padding:10px 16px;min-height:56px;cursor:pointer;' + bg, onclick: () => typeof PanierDetail === 'function' ? push(() => PanierDetail(p.key, dayKey(d))) : null },
+      el('div', { class: 'grow' }, el('div', { class: 'bold', style: 'font-size:16px;' + (dim ? 'color:var(--muted)' : '') }, p.label), el('div', { class: 'caption', style: 'color:var(--muted)' }, p.info)),
+      el('div', { style: 'text-align:right' }, el('div', { class: 'bold', style: 'font-size:16px;' + (dim ? 'color:var(--muted)' : '') }, Paniers.euros(p.cents)), el('div', { class: 'small bold', style: 'color:' + c }, t))));
+  });
+  const possibles = Paniers.ADDABLE.filter(([k]) => !list.some(p => p.key === k && p.state === Paniers.OK));
+  if (possibles.length) { wrap.append(el('button', { class: 'dashed', style: 'min-height:48px', onclick: () => addPanier(d, possibles) }, '+ Ajouter un panier'));
+    wrap.append(el('div', { class: 'caption' }, 'Pour un panier accordé exceptionnellement ce jour-là.')); }
   return wrap;
 }
 function saveDayChange(d, f) { const x = Store.dayMap()[dayKey(d)]; if (!x) return; f(x); Store.saveDay(x); render(); }
-function panierMenu(d, p) {
-  if (p.state === Paniers.OK) sheet(p.label, p.info, [{ label: 'Retirer ce panier', kind: 'danger', go: () => saveDayChange(d, x => { x.added = (x.added || []).filter(k => k !== p.key); x.removed = [...new Set([...(x.removed || []), p.key])]; }) }, { label: 'Fermer', kind: 'link' }]);
-  else if (p.state === Paniers.RETIRE) sheet(p.label, 'Retiré à la main.', [{ label: 'Remettre ce panier', kind: 'primary', go: () => saveDayChange(d, x => { x.removed = (x.removed || []).filter(k => k !== p.key); }) }, { label: 'Fermer', kind: 'link' }]);
-  else sheet(p.label, p.info, [{ label: 'Fermer', kind: 'link' }]);
-}
-function addPanier(d) {
+function addPanier(d, possibles = Paniers.ADDABLE) {
   sheet('Ajouter un panier', 'Accordé exceptionnellement ce jour-là.', [
-    ...Paniers.ADDABLE.map(([k, l, bk]) => ({ label: l + ' · ' + Paniers.euros(Paniers.b(bk)), go: () => saveDayChange(d, x => { x.added = [...new Set([...(x.added || []), k])]; x.removed = (x.removed || []).filter(r => r !== k); }) })),
+    ...possibles.map(([k, l, bk]) => ({ label: l + ' · ' + Paniers.euros(Paniers.b(bk)), go: () => saveDayChange(d, x => { x.added = [...new Set([...(x.added || []), k])]; x.removed = (x.removed || []).filter(r => r !== k); }) })),
     { label: 'Annuler', kind: 'link' }]);
 }
 
@@ -490,6 +491,7 @@ function MissionEdit(id) {
   const pt = el('input', { class: 'in', type: 'time', value: m.startTime || '' }); pt.addEventListener('change', () => m.startTime = pt.value);
   col.append(el('div', { class: 'card' }, el('label', { class: 'f' }, 'Jours travaillés', jours), el('div', { class: 'tiles' }, date('Début', 'startDate'), date('Fin (facultatif)', 'endDate')), el('label', { class: 'f' }, 'Prise de poste habituelle', pt),
     el('label', { class: 'row', style: 'gap:10px;min-height:44px;font-size:15px' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = !!m.equipage; c.addEventListener('change', () => m.equipage = c.checked); return c; })(), 'Double équipage')));
+  if (typeof regleInputs === 'function') col.append(regleInputs(m));
   col.append(el('button', { class: 'btn primary', onclick: () => { if (!m.agence.trim()) return toast('Écris l\'agence'); if (sal) m.societe = m.agence; if (m.endDate && m.startDate && m.endDate < m.startDate) m.endDate = m.startDate;
     m.agence = m.agence.trim(); m.societe = (m.societe || '').trim(); m.agenceMail = (m.agenceMail || '').trim();
     Store.saveMission(m); if (isNew) Store.set('currentMission', m.id, 's');

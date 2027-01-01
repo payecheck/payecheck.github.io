@@ -444,6 +444,7 @@ function DayDetail(date) {
       el('span', { class: 'muted' }, '→'),
       p.end == null ? el('span', { class: 'grow muted small' }, 'en cours') : timeInput(p.end, v => { const t = toMs(date, v, d.start); if (t) upd(x => { x.pauses[i].end = t; }); }),
       el('button', { class: 'icon-btn', 'aria-label': 'Supprimer la pause', onclick: () => upd(x => { x.pauses.splice(i, 1); }) }, '✕'))));
+    if (typeof pausesLigne === 'function' && ((d.pauses || []).length || workedMs(d) >= 6 * HOUR)) card.append(pausesLigne(d));
     if (d.end != null) card.append(el('button', { class: 'link', onclick: () => upd(x => { const s = x.start + Math.floor((x.end - x.start) / 2); x.pauses.push({ start: s, end: s + 30 * MIN, planned: 30 }); }) }, '+ Ajouter une pause'));
     card.append(el('button', { class: 'link danger', onclick: () => sheet('Supprimer cette journée ?', 'Les heures et les paniers de ce service seront effacés.', [{ label: 'Supprimer', kind: 'danger', go: () => { const mm = Store.dayMap(); delete mm[key]; Store.set('days', JSON.stringify(mm), 's'); render(); } }, { label: 'Annuler', kind: 'link' }]) }, 'Supprimer la journée'));
     col.append(card);

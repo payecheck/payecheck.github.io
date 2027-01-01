@@ -1,6 +1,6 @@
 // Marche sans internet : l'appli est gardée sur le téléphone, mise à jour en arrière-plan
-const CACHE = 'payecheck-v8';
-const FILES = ['./', 'index.html', 'style.css?v=8', 'lot2.js?v=8', 'lot3.js?v=8', 'lot4.js?v=8', 'lot5.js?v=8', 'lot6.js?v=8', 'lot7.js?v=8', 'droits.js?v=8', 'app.js?v=8', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'payecheck-v9';
+const FILES = ['./', 'index.html', 'style.css?v=9', 'lot2.js?v=9', 'lot3.js?v=9', 'lot4.js?v=9', 'lot5.js?v=9', 'lot6.js?v=9', 'lot7.js?v=9', 'lot8.js?v=9', 'droits.js?v=9', 'app.js?v=9', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

@@ -212,15 +212,18 @@ function NotesScreen() {
 }
 function NoteEdit(id) {
   const old = id ? Notes.get(id) : null;
+  // Brouillon gardé dans le téléphone : il survit à un changement de page, à Plans / Téléphone et à la fermeture de l'appli
+  if (!state.nedit) { try { const dr = JSON.parse(Store.str('noteDraft', 'null')); if (dr && dr.key === (id || 'new')) state.nedit = dr; } catch (e) {} }
   const n = state.nedit && state.nedit.key === (id || 'new') ? state.nedit : (state.nedit = { key: id || 'new', title: old ? old.title : '', addr: old ? old.addr : '', phones: old && old.phones.length ? [...old.phones] : [''], text: old ? old.text : '', pin: old ? old.pin : false });
   const col = el('div', { class: 'col' }); col.append(backHeader(old ? 'Note' : 'Nouvelle note'));
+  const keepDraft = () => Store.set('noteDraft', JSON.stringify(n), 's'); col.addEventListener('input', keepDraft); col.addEventListener('change', keepDraft);
   const inp = (k, ph, type) => { const i = el('input', { class: 'in', value: n[k], placeholder: ph, type: type || 'text' }); i.addEventListener('input', () => n[k] = i.value); return i; };
   const withAct = (input, label, go) => el('div', { class: 'row', style: 'gap:8px' }, el('div', { class: 'grow' }, input), el('button', { class: 'link', onclick: go }, label));
   col.append(el('label', { class: 'f' }, 'Titre', inp('title', 'Ex. Rexel Melun')));
   col.append(el('div', { class: 'f' }, 'Adresse (facultatif)', withAct(inp('addr', 'Ex. 12 rue de l\'Industrie 77000 Melun'), 'Naviguer ›', () => { if (n.addr.trim()) navigateTo(n.addr.trim()); })));
   n.phones.forEach((p, i) => { const pi = el('input', { class: 'in', type: 'tel', value: p, placeholder: '06 12 34 56 78' }); pi.addEventListener('input', () => n.phones[i] = pi.value);
     col.append(el('div', { class: 'f' }, i === 0 ? 'Téléphone (facultatif)' : 'Téléphone', withAct(pi, 'Appeler ›', () => { if (n.phones[i].trim()) callNum(n.phones[i]); }))); });
-  col.append(el('div', {}, el('button', { class: 'link', onclick: () => { n.phones.push(''); render(); } }, '+ Ajouter un numéro')));
+  col.append(el('div', {}, el('button', { class: 'link', onclick: () => { n.phones.push(''); keepDraft(); render(); } }, '+ Ajouter un numéro')));
   const ta = el('textarea', { class: 'in', rows: 6, placeholder: 'Quai, code portail, procédure de déchargement…', style: 'resize:vertical;min-height:140px;font:inherit' }); ta.value = n.text; ta.addEventListener('input', () => n.text = ta.value);
   col.append(el('label', { class: 'f' }, 'Note', ta));
   const cb = el('input', { type: 'checkbox' }); cb.checked = n.pin; cb.addEventListener('change', () => n.pin = cb.checked);
@@ -228,8 +231,8 @@ function NoteEdit(id) {
   col.append(el('button', { class: 'btn primary', onclick: () => {
     const nums = n.phones.map(s => s.trim()).filter(Boolean);
     if (n.title.trim() || n.addr.trim() || n.text.trim() || nums.length) Notes.save({ id: old ? old.id : uuid(), title: n.title.trim(), addr: n.addr.trim(), phones: nums, text: n.text.trim(), pin: n.pin, upd: Date.now() });
-    state.nedit = null; pop(); } }, 'Enregistrer'));
-  if (old) col.append(el('button', { class: 'link danger', style: 'align-self:center;min-height:48px', onclick: () => confirmSheet('Supprimer cette note ?', 'Elle sera effacée de l\'appli.', 'Supprimer', () => { Notes.del(old.id); state.nedit = null; pop(); }) }, 'Supprimer la note'));
+    state.nedit = null; Store.del('noteDraft'); pop(); } }, 'Enregistrer'));
+  if (old) col.append(el('button', { class: 'link danger', style: 'align-self:center;min-height:48px', onclick: () => confirmSheet('Supprimer cette note ?', 'Elle sera effacée de l\'appli.', 'Supprimer', () => { Notes.del(old.id); state.nedit = null; Store.del('noteDraft'); pop(); }) }, 'Supprimer la note'));
   return col;
 }
 

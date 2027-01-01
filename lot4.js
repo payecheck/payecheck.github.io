@@ -226,13 +226,13 @@ function agencyList() {
 function Agencies() {
   const col = el('div', { class: 'col' }); col.append(backHeader('Mes agences'));
   const ms = Store.missions().filter(m => !m.temp);
-  const avatar = n => el('span', { style: 'width:38px;height:38px;border-radius:19px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--warnBg);color:var(--accentText);font-weight:700;font-size:14px' }, n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase());
+  const avatar = typeof agencyAvatar === 'function' ? n => agencyAvatar(n, 38) : n => el('span', { style: 'width:38px;height:38px;border-radius:19px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--warnBg);color:var(--accentText);font-weight:700;font-size:14px' }, n.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase());
   const rows = agencyList().map(x => { const n = ms.filter(m => m.agence === x.name).length;
     return el('div', { class: 'rowi click', onclick: () => push(() => AgencyEdit(x.name)) }, avatar(x.name),
       el('div', { class: 'grow', style: 'min-width:0' }, el('div', { style: 'font-size:16px;font-weight:600' }, x.name), el('div', { class: 'caption', style: 'color:var(--muted)' }, [x.mail, n === 0 ? 'aucune mission' : n === 1 ? '1 mission' : n + ' missions'].filter(Boolean).join(' · '))),
       !x.mail ? el('span', { class: 'pill2', style: 'flex:none;color:var(--warn);background:var(--warnBg2)' }, '⚠ sans mail') : null, chev()); });
   rows.push(el('div', { class: 'rowi click', style: 'font-size:16px;font-weight:700;color:var(--accentText)', onclick: () => push(() => AgencyEdit(null)) }, '+ Ajouter une agence'));
-  col.append(el('div', { class: 'rows' }, ...rows), el('div', { class: 'caption' }, 'Touche une agence pour son nom ou son mail.'));
+  col.append(el('div', { class: 'rows' }, ...rows), el('div', { class: 'caption' }, 'Touche une agence pour son nom, son mail ou son logo.'));
   col.append(sect('Sociétés')); const co = companies();
   if (!co.length) col.append(el('div', { class: 'small muted' }, 'Aucune société.'));
   else col.append(el('div', { class: 'rows' }, ...co.map(x => kv(x.name, 'Retirer', x.repas === 'unique' ? 'Repas unique' : x.repas === 'place' ? 'Indemnité spéciale' : 'Repas',
@@ -245,8 +245,8 @@ function AgencyEdit(old) {
   const col = el('div', { class: 'col' }); col.append(backHeader(x ? 'Modifier l\'agence' : 'Ajouter une agence'));
   const n = el('input', { class: 'in', value: x ? x.name : '', placeholder: 'Ex. nom de l\'agence', autocapitalize: 'words' });
   const mail = el('input', { class: 'in', type: 'email', value: x ? x.mail : '', placeholder: 'paie@agence.fr', autocapitalize: 'off' });
-  col.append(el('div', { class: 'card' }, el('label', { class: 'f' }, 'Nom de l\'agence', n), el('label', { class: 'f' }, 'Mail (facultatif · pour les réclamations)', mail)));
-  col.append(el('button', { class: 'btn primary', onclick: () => {
+  col.append(el('div', { class: 'card' }, typeof agencyLogoHead === 'function' ? agencyLogoHead(old, n, mail) : null, el('label', { class: 'f' }, 'Nom de l\'agence', n), el('label', { class: 'f' }, 'Mail (facultatif · pour les réclamations)', mail)));
+  col.append(el('button', { class: 'btn primary', onclick: async () => {
     const nm = n.value.trim(), ml = mail.value.trim();
     if (!nm) return toast('Écris le nom de l\'agence');
     if (ml && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ml)) return toast('Le mail n\'est pas valide');
@@ -256,6 +256,7 @@ function AgencyEdit(old) {
       Store.set('missions', JSON.stringify(Store.missions().map(m => m.agence === old && !isSal(m) ? Object.assign(m, { agence: nm, agenceMail: ml }) : m)), 's');
       if (nm !== old) { const all = Store.all(); Object.keys(all).filter(k => k.startsWith('fiche_') && k.endsWith('_' + old)).forEach(k => { all[k.slice(0, -old.length) + nm] = all[k]; delete all[k]; }); Store.write(all); }
     }
+    if (typeof agencyLogoSave === 'function') await agencyLogoSave(old, nm);
     pop();
   } }, 'Enregistrer'));
   if (x) col.append(el('button', { class: 'link danger', style: 'align-self:center;min-height:48px', onclick: () => confirmSheet('Retirer ' + x.name + ' ?', 'Elle ne sera plus proposée. Tes missions et tes journées restent.', 'Retirer', () => { Store.set('agencies', JSON.stringify(agencies().filter(a => a.name !== x.name)), 's'); pop(); }) }, 'Retirer l\'agence'));

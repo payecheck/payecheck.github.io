@@ -209,6 +209,7 @@ function Onboarding() {
     const ch = el('div', { class: 'choice' });
     [['interim', 'Intérimaire'], ['salarie', 'Salarié']].forEach(([v, l]) => ch.append(el('button', { class: o.profil === v ? 'on' : '', onclick: () => { o.profil = v; render(); } }, l)));
     col.append(el('label', { class: 'f' }, 'Je travaille comme', ch));
+    if (typeof truckRoad === 'function') col.append(truckRoad());
     col.append(el('button', { class: 'btn primary', onclick: () => { if (!o.prenom.trim()) return toast('Écris ton prénom'); o.step = 1; render(); } }, 'Continuer'));
     col.append(el('button', { class: 'link', onclick: restoreFile }, 'J\'ai déjà une sauvegarde PayeCheck'));
   } else {
@@ -228,7 +229,7 @@ function Onboarding() {
       const m = newMission(o.agence.trim(), sal ? o.agence.trim() : o.societe.trim(), sal);
       Store.saveMission(m); Store.set('currentMission', m.id, 's');
       Store.set('prenom', o.prenom.trim(), 's'); Store.set('profil', o.profil, 's'); Store.set('onboarded', true, 'b');
-      state.ob = null; render();
+      state.ob = null; if (typeof Tuto === 'object' && !Store.bool('tutoDone')) Tuto.start(); else render();
     } }, 'C\'est parti !'));
     col.append(el('button', { class: 'link', onclick: () => { o.step = 0; render(); } }, '‹ Retour'));
   }
@@ -343,6 +344,7 @@ function serviceCard(col, d) {
     el('div', { class: 'huge' }, dur(workedMs(d, t))),
     el('div', { class: 'tiles' },
       tile('Amplitude', dur(t - d.start)), tile('Pauses', dur(pausesMs(d, t))), tile('Nuit 21h–6h', dur(nightMs(d, t)))),
+    typeof pausesLigne === 'function' ? pausesLigne(d, t) : null,
     el('button', { class: 'btn secondary', onclick: () => push(PauseScreen) }, nextPauseMinutes() ? 'Pause 2 sur 2 · ' + nextPauseMinutes() + ' min' : 'Pause'),
     el('button', { class: 'btn primary', onclick: () => endFlow() }, 'Fin de service')));
   col.append(paniersCard(d, false));
@@ -356,6 +358,7 @@ function pauseCard(col, d) {
     el('div', { class: 'muted' }, 'En pause depuis ' + hm(p.start)),
     el('div', { class: 'huge' }, left > 0 ? mmss(left) : '+' + mmss(-left)),
     el('div', { class: 'muted small' }, left > 0 ? 'fin prévue à ' + hm(endAt) : 'pause terminée à ' + hm(endAt)),
+    typeof pausesPendant === 'function' ? pausesPendant(d, t) : null,
     el('button', { class: 'btn primary', onclick: () => { Service.endPause(); render(); } }, 'Reprendre'),
     el('button', { class: 'btn secondary', onclick: () => endFlow() }, 'Fin de service')));
   ticker = setInterval(render, 1000);
@@ -416,7 +419,8 @@ function Reglages() {
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
   col.append(el('div', { class: 'card' }, ch));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 8'));
+  if (typeof reglagesAide === 'function') col.append(...reglagesAide());
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 9'));
   return col;
 }
 

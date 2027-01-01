@@ -373,6 +373,10 @@ function VerifyMonth(y, mo) {
   const bLabel = el('span', { style: 'font-size:14px;font-weight:600' }), bValue = el('span', { class: 'grow', style: 'font-size:15px;font-weight:700;text-align:right' });
   const banner = el('div', { class: 'row', style: 'gap:8px;padding:10px 14px;min-height:48px;border-radius:14px' }, bLabel, bValue);
   if (!locked) col.append(banner);
+  const sentClaim = typeof claimsAll === 'function' ? claimsAll().find(c => c.ym === V.ym(y, mo) && c.agence === ag && !c.settled) : null;
+  if (sentClaim) col.append(el('div', { class: 'row', style: 'gap:8px;background:var(--warnBg);border-radius:14px;padding:8px 8px 8px 14px;min-height:48px' },
+    el('div', { class: 'grow', style: 'font-size:14px;font-weight:600;color:var(--warnText)' }, 'Réclamation envoyée le ' + dayMonth(parseDate(sentClaim.date))),
+    el('button', { class: 'link', onclick: () => confirmSheet('Annuler la réclamation ?', 'Retirée du suivi. Heures et fiche inchangées : tu peux la refaire.', 'Annuler la réclamation', () => { claimDel(sentClaim.id); render(); }) }, 'Annuler')));
   const refreshers = [];
   const refreshBanner = () => {
     const parts = []; let cents = 0, entered = false;
@@ -438,7 +442,10 @@ function VerifyMonth(y, mo) {
   });
   col.append(el('div', { class: 'caption' }, 'Heures en décimal (17,33 = 17 h 20), écart toléré 0,05 h. − et + partent du nombre pointé. Repas : recopie seulement le total « Indemnité repas ».'));
   if (locked) col.append(el('div', { class: 'caption' }, 'Les heures pointées continuent de bouger jusqu\'à la fin du mois.'));
-  else if (validAt === 0) {
+  else {
+  const claimBtn = typeof ReclamationScreen === 'function' ? el('button', { class: 'btn primary', onclick: () => { state.recl = null; push(() => ReclamationScreen(y, mo, ag)); } }, 'Préparer ma réclamation') : null;
+  if (claimBtn) { col.append(claimBtn); refreshers.push(() => { claimBtn.style.display = clean ? 'none' : ''; }); }
+  if (validAt === 0) {
     const validate = () => {
       const missing = ags.filter(a => !V.fiche(y, mo, a)), n = (V.summary(y, mo) || [0])[0];
       const done = () => { V.setValidated(y, mo, true); toast(monthLabel(y, mo) + ' validé'); pop(); };
@@ -449,6 +456,8 @@ function VerifyMonth(y, mo) {
     col.append(vMain, vSub);
     refreshers.push(() => { vMain.style.display = clean ? '' : 'none'; vSub.style.display = clean ? 'none' : ''; });
   }
+  }
+  if (typeof ReleveScreen === 'function') col.append(el('button', { class: 'btn secondary', onclick: () => { state.rag = ag; push(() => ReleveScreen(y, mo, ag)); } }, 'Voir le relevé PDF'));
   refreshBanner();
   return col;
 }

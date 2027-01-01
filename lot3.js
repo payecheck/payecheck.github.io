@@ -252,7 +252,7 @@ function ReposView(col) {
   const shown = [...all.filter(d => d.from === w), ...visibleDebts(all, t).filter(d => d.from !== w)].sort((a, b) => a.deadline - b.deadline);
   const infraction = !!w && doubleReduced(rs, w, t);
   const late = shown.filter(d => d.paidBy == null && d.overdue(t)), due = shown.filter(d => d.paidBy == null && !d.overdue(t));
-  col.append(headerLink('Repos hebdomadaire', null));
+  col.append(headerLink('Repos hebdomadaire', (infraction || late.length) && typeof FicheScreen === 'function' ? 'Mes droits ›' : null, () => push(() => FicheScreen('repos-hebdo'))));
   const c4 = el('div', { class: 'card', style: 'gap:6px' });
   const line = (txt, c, sz = 13, w8 = 600) => el('div', { style: 'font-size:' + sz + 'px;font-weight:' + w8 + ';color:' + cssv(c) }, txt);
   const debtLines = (box, d, own) => {

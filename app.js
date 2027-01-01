@@ -165,7 +165,7 @@ function render() {
   if (!Store.bool('onboarded')) { app.append(Onboarding()); return; }
   const top = state.stack[state.stack.length - 1];
   if (top) { app.append(top()); return; }
-  const tabs = [Pointage, typeof MissionsTab === 'function' ? MissionsTab : () => Soon('Missions'), typeof VerifyHome === 'function' ? VerifyHome : () => Soon('Vérifier'), () => Soon('Mon dossier')];
+  const tabs = [Pointage, typeof MissionsTab === 'function' ? MissionsTab : () => Soon('Missions'), typeof VerifyHome === 'function' ? VerifyHome : () => Soon('Vérifier'), typeof DossierHome === 'function' ? DossierHome : () => Soon('Mon dossier')];
   app.append(tabs[state.tab]());
   document.body.append(bottomNav());
 }
@@ -185,7 +185,7 @@ function appHeader(bell = false) {
       n ? el('span', { style: 'position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:5px;background:var(--red);box-shadow:0 0 0 2px var(--bg)' }) : null);
   }
   return el('div', { class: 'hdr' }, el('div', { class: 'wordmark', html: 'Paye<b>Check</b>' }),
-    el('div', { class: 'row', style: 'gap:0' }, b, el('button', { class: 'icon-btn', 'aria-label': 'Réglages', onclick: () => push(Reglages) }, icon('gear'))));
+    el('div', { class: 'row', style: 'gap:0' }, bell && typeof NotesScreen === 'function' ? el('button', { class: 'icon-btn', 'aria-label': 'Mes notes', onclick: () => push(NotesScreen) }, icon('note')) : null, b, el('button', { class: 'icon-btn', 'aria-label': 'Réglages', onclick: () => push(Reglages) }, icon('gear'))));
 }
 function backHeader(title) {
   return el('div', { class: 'back' }, el('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: pop }, icon('back')), el('h1', {}, title));
@@ -413,7 +413,7 @@ function Reglages() {
   [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].forEach(([v, l]) =>
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
   col.append(el('div', { class: 'card' }, ch));
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 4'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 5'));
   return col;
 }
 

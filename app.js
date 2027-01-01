@@ -231,6 +231,7 @@ function Onboarding() {
       Store.set('prenom', o.prenom.trim(), 's'); Store.set('profil', o.profil, 's'); Store.set('onboarded', true, 'b');
       state.ob = null; if (typeof Tuto === 'object' && !Store.bool('tutoDone')) Tuto.start(); else render();
     } }, 'C\'est parti !'));
+    if (typeof quickStartLink === 'function') col.append(...quickStartLink(o));
     col.append(el('button', { class: 'link', onclick: () => { o.step = 0; render(); } }, '‹ Retour'));
   }
   return col;
@@ -278,6 +279,7 @@ function idleViews(col) {
     ticker = setInterval(() => { if (now() - from >= HOUR) render(); }, 30000);
   }
   const sw = typeof sansWarnLine === 'function' ? sansWarnLine() : null; if (sw) col.append(sw);
+  if (!m && Store.bool('quickStart') && typeof quickStartViews === 'function') return quickStartViews(col);
   if (!m && typeof noMissionCard === 'function') return noMissionCard(col);
   // Bonjour + mission (recopié de Pointage.greeting)
   const today = dateOf(t), tomorrow = addDays(today, 1);
@@ -420,7 +422,7 @@ function Reglages() {
   col.append(el('div', { class: 'card' }, ch));
   if (typeof reglagesMoi === 'function') col.append(...reglagesMoi(), ...reglagesCalculs());
   if (typeof reglagesAide === 'function') col.append(...reglagesAide());
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 9'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 10'));
   return col;
 }
 

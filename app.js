@@ -177,9 +177,15 @@ function bottomNav() {
       el('span', { class: 'pill' }, icon(ic)), label))));
 }
 
-function appHeader() {
+function appHeader(bell = false) {
+  let b = null;
+  if (bell && typeof alertesList === 'function') {
+    const n = alertesUnseen(alertesList()).length;
+    b = el('button', { class: 'icon-btn', style: 'position:relative', 'aria-label': 'À voir' + (n ? ', ' + n + ' nouvelle' + (n > 1 ? 's' : '') : ''), onclick: () => push(AlertesScreen) }, icon('bell'),
+      n ? el('span', { style: 'position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:5px;background:var(--red);box-shadow:0 0 0 2px var(--bg)' }) : null);
+  }
   return el('div', { class: 'hdr' }, el('div', { class: 'wordmark', html: 'Paye<b>Check</b>' }),
-    el('button', { class: 'icon-btn', 'aria-label': 'Réglages', onclick: () => push(Reglages) }, icon('gear')));
+    el('div', { class: 'row', style: 'gap:0' }, b, el('button', { class: 'icon-btn', 'aria-label': 'Réglages', onclick: () => push(Reglages) }, icon('gear'))));
 }
 function backHeader(title) {
   return el('div', { class: 'back' }, el('button', { class: 'icon-btn', 'aria-label': 'Retour', onclick: pop }, icon('back')), el('h1', {}, title));
@@ -237,12 +243,12 @@ function newMission(agence, societe, salarie) {
 // ---------- Pointage
 function Pointage() {
   const col = el('div', { class: 'col' });
-  col.append(appHeader());
+  col.append(appHeader(true));
   const seg = el('div', { class: 'seg' });
   ['Jour', 'Heures', 'Repos'].forEach((l, i) => seg.append(el('button', { class: state.sub === i ? 'on' : '', onclick: () => { state.sub = i; render(); } }, l)));
   col.append(seg);
   if (state.sub === 1) { HeuresView(col); return col; }
-  if (state.sub !== 0) { col.append(el('div', { class: 'card soon' }, 'Bientôt dans la version iPhone.')); return col; }
+  if (state.sub === 2) { ReposView(col); return col; }
 
   const d = Store.activeDay();
   if (d && runningPause(d)) pauseCard(col, d);
@@ -406,7 +412,7 @@ function Reglages() {
   [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].forEach(([v, l]) =>
     ch.append(el('button', { class: Store.str('theme', 'auto') === v ? 'on' : '', onclick: () => { Store.set('theme', v, 's'); render(); } }, l)));
   col.append(el('div', { class: 'card' }, ch));
-  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 2'));
+  col.append(el('div', { class: 'caption', style: 'text-align:center' }, 'PayeCheck pour iPhone · version web 3'));
   return col;
 }
 
